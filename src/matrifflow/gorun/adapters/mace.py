@@ -703,10 +703,10 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
         """Return a two-stage bash body, or a RUNFILE if present.
 
         If ``RUNFILE.sh`` or ``RUNFILE.py`` exists in *path*, its
-        content is used as the command instead of the canned stages.
-        ``RUNFILE.sh`` takes precedence over ``RUNFILE.py``.  Both
-        are wrapped through ``_wrap_command``, so they get
-        ``GORUN_WRAPPER`` / ``GORUN_INNER_SETUP`` support.
+        relative file name is used in the command instead of the
+        canned stages.  ``RUNFILE.sh`` takes precedence over
+        ``RUNFILE.py``.  Both are wrapped through ``_wrap_command``,
+        so they get ``GORUN_WRAPPER`` / ``GORUN_INNER_SETUP`` support.
 
         Without a RUNFILE, the standard two-stage fine-tuning
         workflow is generated.
@@ -716,10 +716,10 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
         runfile_py = path / "RUNFILE.py"
 
         if runfile_sh.is_file():
-            return _wrap_command(f"bash {runfile_sh}")
+            return _wrap_command('bash RUNFILE.sh')
 
         if runfile_py.is_file():
-            return _wrap_command(f"python -u {runfile_py}")
+            return _wrap_command('python -u RUNFILE.py')
 
         parts = []
         if not self.no_fine_tuning_select:

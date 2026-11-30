@@ -177,6 +177,10 @@ class GpuAdapter:
         instead of RUNFILE.sh / RUNFILE.py.  ``.py`` files are run with
         ``python -u``; everything else with ``bash``.
 
+        Script names are emitted relative to the job's working directory,
+        so that copying sub file around or moving the containing dir
+        does not affect execution.
+
         All commands are wrapped through ``_wrap_command`` for
         ``GORUN_WRAPPER`` / ``GORUN_INNER_SETUP`` support.
 
@@ -193,16 +197,16 @@ class GpuAdapter:
                 if self._script_name.endswith(".py")
                 else "bash"
             )
-            return _wrap_command(f"{runner} {script}")
+            return _wrap_command(f"{runner} {self._script_name}")
 
         runfile_sh = path / "RUNFILE.sh"
         runfile_py = path / "RUNFILE.py"
 
         if runfile_sh.is_file():
-            return _wrap_command(f"bash {runfile_sh}")
+            return _wrap_command('bash RUNFILE.sh')
 
         if runfile_py.is_file():
-            return _wrap_command(f"python -u {runfile_py}")
+            return _wrap_command('python -u RUNFILE.py')
 
         raise FileNotFoundError(
             "No RUNFILE.sh or RUNFILE.py found in the working directory.  "

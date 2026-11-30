@@ -31,7 +31,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from matrifflow.gorun.adapters.gpu import GpuAdapter, _wrap_command
+from matrifflow.gorun.adapters.mace import MaceMultiheadFinetuneAdapter
 
 
 def test_wrap_command_exact_output() -> None:
@@ -62,6 +65,50 @@ def test_wrap_command_empty_command() -> None:
         "\n"
         "EOF"
     )
+
+
+@pytest.fixture(params=['gpu', 'mace'])
+def runfile_adapter(
+        request: pytest.FixtureRequest,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> GpuAdapter:
+    """Build a valid adapter without reading the project's INCAR.toml."""
+    monkeypatch.chdir(tmp_path)
+    if request.param == 'mace':
+        return MaceMultiheadFinetuneAdapter(
+            model_path='model.model', replay_xyz='replay.xyz')
+    return GpuAdapter()
+
+
+@pytest.mark.parametrize('name, runner', [
+    ('RUNFILE.sh', 'bash'),
+    ('RUNFILE.py', 'python -u'),
+])
+def test_runfile_command_is_relative(
+        tmp_path: Path, runfile_adapter: GpuAdapter, name: str, runner: str) -> None:
+    """An absolute job directory must not be embedded in RUNFILE commands."""
+    _touch(tmp_path, name)
+    assert runfile_adapter.generate_run_commands(tmp_path) == _wrap_command(f'{runner} {name}')
+
+
+def test_runfile_shell_precedence(tmp_path: Path, runfile_adapter: GpuAdapter) -> None:
+    """The relative shell RUNFILE still takes precedence over Python."""
+    _touch(tmp_path, 'RUNFILE.sh')
+    _touch(tmp_path, 'RUNFILE.py')
+    assert runfile_adapter.generate_run_commands(tmp_path) == _wrap_command('bash RUNFILE.sh')
+
+
+@pytest.mark.parametrize('name, runner', [
+    ('train.py', 'python -u'),
+    ('train.sh', 'bash'),
+    ('scripts/train.py', 'python -u'),
+])
+def test_custom_script_command_is_relative(tmp_path: Path, name: str, runner: str) -> None:
+    """Custom relative script paths are preserved without the job directory."""
+    (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+    _touch(tmp_path, name)
+    adapter = GpuAdapter(script_name=name)
+    assert adapter.generate_run_commands(tmp_path) == _wrap_command(f'{runner} {name}')
 
 
 def _touch(path: Path, name: str) -> None:
