@@ -416,19 +416,21 @@ def test_prepare_inputs_applies_incar_mods_before_prepare(
 
 
 @pytest.mark.parametrize(
-    "no_clean, expected_cleared",
-    [(False, ["0", "1"]), (True, [])],
-    ids=["clean", "no_clean"],
+    'no_clean, no_backup, keep_logs',
+    [(False, False, False), (True, False, True), (False, True, True)],
+    ids=['clean', 'no_clean', 'no_backup'],
 )
 def test_prepare_inputs_neb_subdirs(
-    monkeypatch, tmp_path: Path, no_clean: bool, expected_cleared: list[str]
+    monkeypatch, tmp_path: Path, no_clean: bool, no_backup: bool, keep_logs: bool
 ) -> None:
-    """NEB runs prepare numbered subdirs; --no-clean skips their logs."""
+    """NEB runs prepare numbered subdirs and honor both log cleanup options."""
     (tmp_path / "INCAR").touch()
     (tmp_path / "0").mkdir()
     (tmp_path / "1").mkdir()
+    logs = [tmp_path / subdir / 'slurm-123.out' for subdir in ('0', '1')]
+    for log in logs:
+        log.write_text('old Slurm log')
     prepared = []
-    cleared = []
     monkeypatch.setattr(vasp_mod, "mdp", lambda path: False)
     monkeypatch.setattr(vasp_mod, "directory_converged_p", lambda path: False)
     monkeypatch.setattr(vasp_mod, "nebp", lambda path: True)
@@ -437,15 +439,14 @@ def test_prepare_inputs_neb_subdirs(
         "_prepare_single",
         lambda self, path, keep: prepared.append(path),
     )
-    monkeypatch.setattr(
-        vasp_mod,
-        "clear_slurm_logs",
-        lambda path, extra_logs=None: cleared.append(path),
-    )
 
-    _adapter(no_clean=no_clean).prepare_inputs(tmp_path)
+    _adapter(no_clean=no_clean, no_backup=no_backup).prepare_inputs(tmp_path)
     assert prepared == [tmp_path, tmp_path / "0", tmp_path / "1"]
-    assert cleared == [str(tmp_path / sub) for sub in expected_cleared]
+    for log in logs:
+        if keep_logs:
+            assert log.read_text() == 'old Slurm log'
+        else:
+            assert not log.exists()
 
 
 # --- _prepare_single: POSCAR keep branches ----------------------------------

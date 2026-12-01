@@ -8,6 +8,9 @@ All notable changes to this project are documented in this file.
 
 -   `gorun` config files can include a shared config with `include = ["default"]`
     or explicit paths, then override individual settings.
+-   All `gorun` run subcommands accept `--no-clean` to keep old job
+    logs. `--no-backup` skips the working-directory backup and implies
+    `--no-clean`.
 
 ### Fixed
 

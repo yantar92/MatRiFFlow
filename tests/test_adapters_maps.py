@@ -30,6 +30,7 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -216,18 +217,26 @@ def test_setup_commands_delegates_to_vasp(monkeypatch) -> None:
 # --- generate_run_commands --------------------------------------------------
 
 
-def test_generate_run_commands_defaults(tmp_path: Path) -> None:
-    """The wrapper exports GORUN_SKIP_SETUP and chains maps + pollmach."""
-    script = _adapter().generate_run_commands(tmp_path, {})
-    assert "export GORUN_SKIP_SETUP=1" in script
-    assert "maps  &" in script
-    assert "sleep 5" in script
-    assert (
-        "pollmach gorun atat-local --local "
-        "--kpoints=4x4x4 --frac-tol=0.5 --max-strain=0.1" in script
+@pytest.mark.parametrize("options", [{}, {"no_clean": True}], ids=["default", "no-clean"])
+def test_generate_run_commands_pollmach_argv(tmp_path: Path, options: dict[str, bool]) -> None:
+    """Only opt-in runs tell pollmach's ATAT-local child to preserve logs."""
+    shell_functions = (
+        "maps() { :; }\n"
+        "sleep() { :; }\n"
+        "pollmach() { printf '%s\\n' \"$GORUN_SKIP_SETUP\" \"$@\"; }\n"
     )
-    assert "--skip-relax" not in script
-    assert "--sublattice-cutoff" not in script
+    script = _adapter(**options).generate_run_commands(tmp_path, {})
+    launch = subprocess.run(
+        ["sh", "-c", shell_functions + script],
+        cwd=tmp_path, check=True, capture_output=True, text=True,
+    )
+    expected = [
+        "1", "gorun", "atat-local", "--local",
+        "--kpoints=4x4x4", "--frac-tol=0.5", "--max-strain=0.1",
+    ]
+    if options:
+        expected.append("--no-clean")
+    assert launch.stdout.splitlines() == expected
 
 
 def test_generate_run_commands_maps_args(tmp_path: Path) -> None:

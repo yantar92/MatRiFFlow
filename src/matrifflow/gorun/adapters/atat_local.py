@@ -54,12 +54,15 @@ class AtatLocalAdapter:
         max_strain: float = 0.1,
         skip_relax: bool = False,
         sublattice_cutoff: float | None = None,
+        no_clean: bool = False,
     ) -> None:
+        """Configure a local ATAT structure run and its VASP children."""
         self.kpoints = kpoints
         self.frac_tol = frac_tol
         self.max_strain = max_strain
         self.skip_relax = skip_relax
         self.sublattice_cutoff = sublattice_cutoff
+        self.no_clean = no_clean
 
     # ------------------------------------------------------------------
     # Environment
@@ -135,6 +138,7 @@ class AtatLocalAdapter:
             if self.sublattice_cutoff is not None
             else "None"
         )
+        no_clean_arg = "    no_clean=True,\n" if self.no_clean else ""
         return (
             "python3 <<'PYEOF'\n"
             "from matrifflow.gorun.gorun_atat_local import run_atat_structure\n"
@@ -145,7 +149,7 @@ class AtatLocalAdapter:
             f"    max_strain={self.max_strain!r},\n"
             f"    skip_relax={self.skip_relax!r},\n"
             f"    sublattice_cutoff={sublattice},\n"
-            "))\n"
+            f"{no_clean_arg}))\n"
             "PYEOF"
         )
 

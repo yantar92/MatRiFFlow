@@ -100,6 +100,7 @@ def run_atat_structure(
     skip_relax: bool = False,
     sublattice_cutoff: float | None = None,
     vasp_command: list[str] | None = None,
+    no_clean: bool = False,
 ) -> int:
     """Process a single ATAT structure in the current directory.
 
@@ -107,10 +108,14 @@ def run_atat_structure(
     and SCF inputs, runs VASP, validates, and writes an ``energy``
     file.
 
+    Args:
+        no_clean: Preserve logs for the default local VASP command.
+            A custom VASP_COMMAND is used unchanged.
+
     Returns 0 on success, 1 on failure.
     """
     if vasp_command is None:
-        vasp_command = _VASP_COMMAND
+        vasp_command = [*_VASP_COMMAND, "--no-clean"] if no_clean else _VASP_COMMAND
 
     # -- derive ATAT input --
     if Path('ATAT').is_dir():

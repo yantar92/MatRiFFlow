@@ -210,17 +210,19 @@ def test_vasp_local_usr1_signal_cleans_running(
     assert not (tmp_path / "RUNNING").exists()
 
 
+@pytest.mark.parametrize('no_backup', [False, True])
 def test_vasp_incar_py_mark_uses_subclass(
-    fake_cluster, tmp_path: Path, monkeypatch
+    fake_cluster, tmp_path: Path, monkeypatch, no_backup: bool
 ) -> None:
     """INCAR.py wrapper generates a script using MRFASEVasp, not a patch."""
     monkeypatch.chdir(tmp_path)
     _copy_vasp_inputs(tmp_path)
     (tmp_path / "INCAR.py").write_text(_SAMPLE_INCAR_PY)
 
-    rc = gorun_main(
-        ["vasp", "--mark", "--keep", "POTCAR", "--config", CONFIG]
-    )
+    args = ['vasp', '--mark', '--keep', 'POTCAR', '--config', CONFIG]
+    if no_backup:
+        args.append('--no-backup')
+    rc = gorun_main(args)
 
     assert rc == 0
     sub = (tmp_path / "sub").read_text()
@@ -228,9 +230,10 @@ def test_vasp_incar_py_mark_uses_subclass(
     assert "MRFASEVasp(directory='.', txt='-')" in sub
     assert "custom_write_potcar" not in sub
     assert "write_potcar = " not in sub
+    cleanup_flag = '--no-backup' if no_backup else '--no-clean'
     assert (
         'VASP_COMMAND="gorun vasp --local --no-incar-py --force '
-        '--no-clean --keep POSCAR"' in sub
+        f'{cleanup_flag} --keep POSCAR"' in sub
     )
 
 
@@ -438,6 +441,58 @@ def test_gpu_local_executes_runfile(fake_cluster, tmp_path: Path, monkeypatch) -
 
     assert rc == 0
     assert (tmp_path / "gpu_ran").exists()
+
+
+# --- backup policy -----------------------------------------------------------
+
+
+@pytest.mark.parametrize('software', ['gpu', 'vasp'])
+@pytest.mark.parametrize(
+    'flag', ['', '--no-clean', '--no-backup'], ids=['default', 'no_clean', 'no_backup'],
+)
+def test_resubmit_backup_policy(
+        fake_cluster, tmp_path: Path, monkeypatch, software: str, flag: str) -> None:
+    """Log preservation and skipping backups can be selected independently."""
+    job = tmp_path / 'job'
+    previous_backup = job / 'gorun_2'
+    previous_backup.mkdir(parents=True)
+    (previous_backup / 'output').write_text('previous results')
+    args = [software, '--force', '--config', CONFIG]
+    if software == 'vasp':
+        _copy_vasp_inputs(job)
+        (job / 'OUTCAR').write_text('previous VASP output')
+        (job / 'vasp.out').write_text('old VASP log')
+        args += ['--keep', 'POTCAR']
+    else:
+        (job / 'RUNFILE.sh').write_text('exit 0\n')
+    (job / 'gorun_ready').touch()
+    (job / 'slurm-123.out').write_text('old log')
+    monkeypatch.chdir(job)
+
+    if flag:
+        args.append(flag)
+    assert gorun_main(args) == 0
+
+    commands = fake_cluster.log.read_text().splitlines()
+    assert 'sbatch sub' in commands
+    assert not (job / 'gorun_ready').exists()
+    logs = [(job / 'slurm-123.out', 'old log')]
+    if software == 'vasp':
+        logs.append((job / 'vasp.out', 'old VASP log'))
+        assert not (job / 'OUTCAR').exists()
+    for log, old_contents in logs:
+        if flag:
+            assert log.read_text() == old_contents
+        else:
+            assert not log.exists()
+
+    if flag == '--no-backup':
+        assert (previous_backup / 'output').read_text() == 'previous results'
+        assert not (job / 'gorun_2.tar.gz').exists()
+        assert not any(command.startswith('rsync ') for command in commands)
+    else:
+        assert (job / 'gorun_2.tar.gz').is_file()
+        assert any(command.startswith('rsync ') for command in commands)
 
 
 # --- batch submission -------------------------------------------------------

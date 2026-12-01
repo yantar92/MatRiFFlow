@@ -10,7 +10,8 @@ Common behavior across all subcommands:
   config;
 - `--queue` picks a partition, or the scheduler selects the one that
   finishes earliest;
-- previous outputs are backed up before a new run;
+- previous outputs are backed up before a new run unless `--no-backup` is passed;
+- `--no-clean` keeps old job logs. `--no-backup` implies `--no-clean`;
 - convergence is checked so an already-finished job is not resubmitted
   (override with `--force`);
 - `--mark` prepares a directory and writes a `gorun_ready` marker without

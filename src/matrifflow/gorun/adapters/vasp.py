@@ -103,12 +103,14 @@ class VaspAdapter:
         no_incar_py: bool = False,
         no_vasp_config: bool = False,
         no_clean: bool = False,
+        no_backup: bool = False,
         incar_mods: dict[str, str] | None = None,
     ) -> None:
         self.vasp_variant = vasp_variant
         self.no_incar_py = no_incar_py
         self.no_vasp_config = no_vasp_config
-        self.no_clean = no_clean
+        self.no_clean = no_clean or no_backup
+        self.no_backup = no_backup
         self.incar_mods = incar_mods
 
     # ------------------------------------------------------------------
@@ -304,9 +306,10 @@ class VaspAdapter:
                 "yellow",
             )
         )
+        cleanup_flag = '--no-backup' if self.no_backup else '--no-clean'
         return (
             'export VASP_COMMAND="gorun vasp --local --no-incar-py --force '
-            '--no-clean --keep POSCAR"\n'
+            f'{cleanup_flag} --keep POSCAR"\n'
             "python <<EOF\n"
             f"{_PYTHON_HEADER}\n"
             f"$(cat INCAR.py)\n"

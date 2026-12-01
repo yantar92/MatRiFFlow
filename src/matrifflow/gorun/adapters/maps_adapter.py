@@ -49,13 +49,16 @@ class MapsAdapter:
         skip_relax: bool = False,
         sublattice_cutoff: float | None = None,
         maps_args: list[str] | None = None,
+        no_clean: bool = False,
     ) -> None:
+        """Configure MAPS and its local ATAT children."""
         self.kpoints = kpoints
         self.frac_tol = frac_tol
         self.max_strain = max_strain
         self.skip_relax = skip_relax
         self.sublattice_cutoff = sublattice_cutoff
         self.maps_args = maps_args or []
+        self.no_clean = no_clean
 
     # ------------------------------------------------------------------
     # Environment
@@ -155,6 +158,8 @@ class MapsAdapter:
             pollmach_parts.append("--skip-relax")
         if self.sublattice_cutoff is not None:
             pollmach_parts.append(f"--sublattice-cutoff={self.sublattice_cutoff}")
+        if self.no_clean:
+            pollmach_parts.append("--no-clean")
 
         pollmach_cmd = " ".join(pollmach_parts)
 

@@ -131,10 +131,7 @@ def _backup_current_dir(path: Path, excludes: list[str]) -> None:
                 tar.add(str(previous_dir), arcname=previous_dir.name)
             shutil.rmtree(str(previous_dir))
 
-    gorun_ready = path / "gorun_ready"
-    if gorun_ready.is_file():
-        print("Found gorun_ready.  Deleting.")
-        gorun_ready.unlink()
+    _clear_ready_marker(path)
 
     to = path / _next_run_folder(path)
     # Always exclude gorun's own backup directories and tarballs
@@ -145,6 +142,14 @@ def _backup_current_dir(path: Path, excludes: list[str]) -> None:
         f"rsync -avq {exclude_args} '{path}/' '{to}/'",
         shell=True,
     )
+
+
+def _clear_ready_marker(path: Path) -> None:
+    """Remove a pending submission marker when replacing a prepared job."""
+    gorun_ready = path / 'gorun_ready'
+    if gorun_ready.is_file():
+        print('Found gorun_ready.  Deleting.')
+        gorun_ready.unlink()
 
 
 # ---------------------------------------------------------------------------
@@ -169,6 +174,9 @@ def dispatch_run(args: Namespace, adapter: SoftwareAdapter) -> int:
         - ``number_of_nodes`` : ``int | None``
         - ``time_limit``      : ``str | None``
         - ``config``          : ``str | None``
+
+        ``no_clean`` and ``no_backup`` are optional and preserve job logs.
+        Only ``no_backup`` skips the backup.
     adapter:
         Backend implementation; see ``SoftwareAdapter``.
 
@@ -245,7 +253,10 @@ def dispatch_run(args: Namespace, adapter: SoftwareAdapter) -> int:
             time.sleep(10)
 
     # ---- 5. Backup ----
-    if adapter.has_previous_output(cwd):
+    no_backup = getattr(args, 'no_backup', False)
+    if no_backup:
+        _clear_ready_marker(cwd)
+    elif adapter.has_previous_output(cwd):
         _backup_current_dir(cwd, excludes=adapter.backup_excludes())
 
     # ---- 6. Prepare inputs ----
@@ -253,8 +264,9 @@ def dispatch_run(args: Namespace, adapter: SoftwareAdapter) -> int:
     adapter.prepare_inputs(cwd, keep=keep, force=args.force)
 
     # ---- 7. Clear old slurm logs ----
-    log_file = getattr(adapter, "log_file", None)
-    clear_slurm_logs(str(cwd), extra_logs=[log_file] if log_file else None)
+    if not keep_job_logs(args):
+        log_file = getattr(adapter, 'log_file', None)
+        clear_slurm_logs(str(cwd), extra_logs=[log_file] if log_file else None)
 
     # ---- 8. Generate run script ----
     # When the parent process has already configured the environment
@@ -345,3 +357,8 @@ def dispatch_run(args: Namespace, adapter: SoftwareAdapter) -> int:
             return 1
 
     return 0
+
+
+def keep_job_logs(args: Namespace) -> bool:
+    """Return whether the run must retain existing job logs."""
+    return bool(getattr(args, 'no_clean', False) or getattr(args, 'no_backup', False))

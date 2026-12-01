@@ -53,7 +53,7 @@ from typing import TextIO
 from termcolor import colored
 
 from matrifflow.common import configure_progress_output
-from matrifflow.gorun.core.pipeline import dispatch_run
+from matrifflow.gorun.core.pipeline import dispatch_run, keep_job_logs
 from matrifflow.gorun.sbatch import parse_time_limit, read_example_config
 from matrifflow.gorun.adapters.vasp import VaspAdapter
 from matrifflow.gorun.adapters.mace import MaceMultiheadFinetuneAdapter
@@ -147,6 +147,14 @@ def _build_parser(prog: str | None = None) -> argparse.ArgumentParser:
         help="Force running even if already converged or queued.",
     )
     shared.add_argument(
+        '--no-backup', action='store_true',
+        help='Skip the working-directory backup (implies --no-clean).',
+    )
+    shared.add_argument(
+        '--no-clean', action='store_true',
+        help='Keep old job logs without skipping the backup.',
+    )
+    shared.add_argument(
         "--local", action="store_true",
         help="Run directly (login node or local machine) instead of via sbatch.",
     )
@@ -208,10 +216,6 @@ def _build_parser(prog: str | None = None) -> argparse.ArgumentParser:
     vasp_parser.add_argument(
         "--no-vasp-config", action="store_true",
         help="Do not source cluster VASP module setup.",
-    )
-    vasp_parser.add_argument(
-        "--no-clean", action="store_true",
-        help="Skip cleanup of old slurm logs in NEB subdirectories.",
     )
     vasp_parser.add_argument(
         "--incar", nargs="+", default=None,
@@ -497,6 +501,7 @@ def _make_vasp_adapter(args: argparse.Namespace) -> VaspAdapter:
         no_incar_py=args.no_incar_py,
         no_vasp_config=args.no_vasp_config,
         no_clean=args.no_clean,
+        no_backup=args.no_backup,
         incar_mods=incar_mods,
     )
 
@@ -554,6 +559,7 @@ def _make_maps_adapter(args: argparse.Namespace) -> MapsAdapter:
         skip_relax=args.skip_relax,
         sublattice_cutoff=args.sublattice_cutoff,
         maps_args=args.maps_args,
+        no_clean=keep_job_logs(args),
     )
 
 
@@ -565,6 +571,7 @@ def _make_atat_local_adapter(args: argparse.Namespace) -> AtatLocalAdapter:
         max_strain=args.max_strain,
         skip_relax=args.skip_relax,
         sublattice_cutoff=args.sublattice_cutoff,
+        no_clean=keep_job_logs(args),
     )
 
 
