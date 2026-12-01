@@ -86,6 +86,106 @@ def test_load_config_reads_file(monkeypatch, tmp_path) -> None:
     }
 
 
+def test_load_config_explicit_does_not_inherit_default(monkeypatch, tmp_path) -> None:
+    """An explicit file with no includes remains a standalone config."""
+    default = tmp_path / "default.toml"
+    default.write_text("[lumi]\nqueues = ['dev-g']\n")
+    monkeypatch.setattr(sbatch_mod, "_candidate_config_paths", lambda: [str(default)])
+    project = tmp_path / "project.toml"
+    project.write_text("[lumi.gpu]\nsetup = 'project'\n")
+
+    assert load_config(_config_args(str(project))) == {"lumi": {"gpu": {"setup": "project"}}}
+
+
+def test_load_config_merges_ordered_includes(monkeypatch, tmp_path) -> None:
+    """Nested relative paths, include order and array replacement compose."""
+    layers = tmp_path / "layers"
+    layers.mkdir()
+    (layers / "base.toml").write_text(
+        "[lumi.gpu]\nqueues = ['standard-g', 'dev-g']\nsetup = 'base'\n"
+        "[lumi.gpu.defaults.sbatch]\nmem = '60G'\ncpus-per-task = 4\n"
+    )
+    (layers / "site.toml").write_text('include = ["base.toml"]\n')
+    (tmp_path / "local.toml").write_text("[lumi.gpu]\nsetup = 'local'\n")
+    project = tmp_path / "project.toml"
+    project.write_text(
+        'include = ["layers/site.toml", "local.toml"]\n'
+        "[lumi.gpu]\nqueues = ['small-g']\n"
+        "[lumi.gpu.defaults.sbatch]\ncpus-per-task = 8\n"
+    )
+    monkeypatch.chdir(layers)
+
+    assert load_config(_config_args("../project.toml")) == {
+        "lumi": {
+            "gpu": {
+                "queues": ["small-g"],
+                "setup": "local",
+                "defaults": {"sbatch": {"mem": "60G", "cpus-per-task": 8}},
+            }
+        }
+    }
+
+
+def test_load_config_default_include_uses_xdg_fallback(monkeypatch, tmp_path) -> None:
+    """The default token falls back to XDG and composes with explicit paths."""
+    monkeypatch.setenv("IMDGroup", str(tmp_path / "group"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    config_dir = tmp_path / "xdg" / "gorun"
+    config_dir.mkdir(parents=True)
+    (config_dir / "gorun.toml").write_text("[lumi]\nqueues = ['small-g']\n")
+    (tmp_path / "local.toml").write_text("[lumi.gpu]\nsetup = 'local'\n")
+    project = tmp_path / "project.toml"
+    project.write_text('include = ["default", "local.toml"]\n')
+
+    assert load_config(_config_args(str(project))) == {
+        "lumi": {"queues": ["small-g"], "gpu": {"setup": "local"}}
+    }
+
+
+@pytest.mark.parametrize("entry", ["default", "missing.toml"])
+def test_load_config_missing_include_is_error(monkeypatch, tmp_path, entry) -> None:
+    """Neither an absent default nor an absent explicit include is skipped."""
+    monkeypatch.setattr(
+        sbatch_mod, "_candidate_config_paths", lambda: [str(tmp_path / "absent.toml")]
+    )
+    project = tmp_path / "project.toml"
+    project.write_text(f'include = ["{entry}"]\n')
+
+    with pytest.raises(FileNotFoundError, match=entry):
+        load_config(_config_args(str(project)))
+
+
+@pytest.mark.parametrize("value", ['"default"', '[""]', "[42]"])
+def test_load_config_invalid_includes_are_rejected(tmp_path, value) -> None:
+    """Include must be an array of non-empty path strings."""
+    project = tmp_path / "project.toml"
+    project.write_text(f"include = {value}\n")
+
+    with pytest.raises(ValueError, match="project.toml: include must be an array"):
+        load_config(_config_args(str(project)))
+
+
+def test_load_config_include_cycle_reports_chain(tmp_path) -> None:
+    """A cycle fails with the paths needed to find the bad include."""
+    root = tmp_path / "root.toml"
+    root.write_text('include = ["child.toml"]\n')
+    (tmp_path / "child.toml").write_text('include = ["./root.toml"]\n')
+
+    chain = r"include cycle: .*root\.toml -> .*child\.toml -> .*root\.toml"
+    with pytest.raises(ValueError, match=chain):
+        load_config(_config_args(str(root)))
+
+
+def test_load_config_rejects_table_value_conflict(tmp_path) -> None:
+    """A scalar cannot silently replace a section of the base config."""
+    (tmp_path / "base.toml").write_text("[lumi.gpu]\nsetup = 'base'\n")
+    project = tmp_path / "project.toml"
+    project.write_text('include = ["base.toml"]\n[lumi]\ngpu = "mistake"\n')
+
+    with pytest.raises(ValueError, match=r"project\.toml: .* at lumi\.gpu"):
+        load_config(_config_args(str(project)))
+
+
 def test_read_example_config_returns_bundled_toml() -> None:
     """The bundled example config is readable and has the cluster table."""
     content = sbatch_mod.read_example_config()

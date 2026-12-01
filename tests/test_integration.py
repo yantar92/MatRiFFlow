@@ -309,6 +309,42 @@ def test_vasp_incar_chain_rotation(fake_cluster, converged_vasp_dir, monkeypatch
     assert (converged_vasp_dir / "INCAR.1").exists()
 
 
+# --- GPU --------------------------------------------------------------------
+
+
+def test_gpu_mark_with_default_include(fake_cluster, tmp_path: Path, monkeypatch) -> None:
+    """An explicit project setup replaces group setup but keeps scheduler settings."""
+    group = tmp_path / "group"
+    config_dir = group / "dist" / "etc"
+    config_dir.mkdir(parents=True)
+    (config_dir / "gorun.toml").write_text(
+        '[cluster.names]\ntestserver = ["testhost"]\n'
+        '[testserver]\nqueues = ["cpu"]\n'
+        '[testserver.gpu]\nsetup = "export GROUP_SETUP=1"\n'
+        '[testserver.defaults.sbatch]\naccount = "group-account"\n'
+        '[testserver.cpu.sbatch]\ntime = "01:00:00"\n'
+    )
+    monkeypatch.setenv("IMDGroup", str(group))
+    monkeypatch.delenv("GORUN_SKIP_SETUP", raising=False)
+    config = tmp_path / "project.toml"
+    config.write_text(
+        'include = ["default"]\n[testserver.gpu]\n'
+        "setup = '''\nexport PROJECT_SETUP=1\nexport PROJECT_SECOND=1\n'''\n"
+    )
+    run = tmp_path / "run"
+    run.mkdir()
+    monkeypatch.chdir(run)
+    (run / "RUNFILE.sh").write_text("echo run\n")
+
+    assert gorun_main(["gpu", "--mark", "--config", str(config)]) == 0
+
+    sub = (run / "sub").read_text()
+    assert '#SBATCH --account="group-account"' in sub
+    assert '#SBATCH --partition="cpu"' in sub
+    assert "export PROJECT_SETUP=1\nexport PROJECT_SECOND=1\n" in sub
+    assert "GROUP_SETUP" not in sub
+
+
 # --- MACE -------------------------------------------------------------------
 
 

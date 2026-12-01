@@ -23,7 +23,23 @@ Common behavior across all subcommands:
 `gorun` looks for its config in this order:
 
 1. `--config PATH` (explicit)
-2. `~/.config/gorun/gorun.toml` (or `$XDG_CONFIG_HOME/gorun/gorun.toml`)
+2. `$XDG_CONFIG_HOME/gorun/gorun.toml`, or `~/.config/gorun/gorun.toml`
+   when `XDG_CONFIG_HOME` is unset
+
+`--config` selects that file instead of the default. To inherit the default
+and override selected settings, put `include` at the top of the selected
+file, before any table headers. For example, save this as `project.toml`
+and use `gorun gpu --config project.toml`:
+
+```toml
+include = ["default"]
+
+[lumi.gpu.defaults.sbatch]
+cpus-per-task = 8
+```
+
+`"default"` selects the same file that `gorun` would find without `--config`.
+Other possible entries are file paths.
 
 The config maps hostnames to cluster definitions, queues, module loads,
 and resource defaults:

@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+-   `gorun` config files can include a shared config with `include = ["default"]`
+    or explicit paths, then override individual settings.
+
 ### Fixed
 
 -   `gorun gpu` now backs up the working directory before a new run.

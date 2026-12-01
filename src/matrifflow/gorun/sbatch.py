@@ -32,7 +32,8 @@ import os
 import subprocess
 import tomllib
 from importlib import resources
-from typing import Any
+from pathlib import Path
+from typing import Any, cast
 
 from pytimeparse.timeparse import timeparse as _timeparse
 from pymatgen.io.vasp.inputs import Incar
@@ -112,7 +113,7 @@ def missing_config_message() -> str:
     return _missing_config_message(_candidate_config_paths())
 
 
-def _resolve_config_path(args: argparse.Namespace) -> str | None:
+def _resolve_config_path(explicit_path: str | None = None) -> str | None:
     """Return the config path to read, or None when none is found.
 
     An explicit ``--config`` path must exist; a miss raises
@@ -120,10 +121,10 @@ def _resolve_config_path(args: argparse.Namespace) -> str | None:
     miss is an error).  Otherwise the search path is consulted and None
     is returned when nothing is found.
     """
-    if args.config is not None:
-        if not os.path.exists(args.config):
-            raise FileNotFoundError(f"Cannot find config in {args.config}")
-        return args.config
+    if explicit_path is not None:
+        if not os.path.exists(explicit_path):
+            raise FileNotFoundError(f"Cannot find config in {explicit_path}")
+        return explicit_path
     for path in _candidate_config_paths():
         if os.path.exists(path):
             return path
@@ -131,17 +132,72 @@ def _resolve_config_path(args: argparse.Namespace) -> str | None:
 
 
 def load_config(args: argparse.Namespace) -> dict[str, Any] | None:
-    """Read the gorun config file, or None when none is found.
+    """Read the selected gorun config and its includes, or None if not found.
 
     An explicit ``--config`` that is missing raises
     :class:`FileNotFoundError`; a search path with no result returns
     None instead of printing and exiting.
     """
-    path = _resolve_config_path(args)
+    path = _resolve_config_path(args.config)
     if path is None:
         return None
-    with open(path, "rb") as f:
-        return tomllib.load(f)
+    return _load_config_file(Path(path), [])
+
+
+def _load_config_file(path: Path, active: list[Path]) -> dict[str, Any]:
+    """Load PATH over its ordered includes, rejecting cycles in ACTIVE."""
+    path = path.resolve()
+    if path in active:
+        chain = " -> ".join(str(item) for item in (*active, path))
+        raise ValueError(f"Gorun config include cycle: {chain}")
+    with path.open("rb") as f:
+        config = tomllib.load(f)
+    raw_includes: object = config.pop("include", [])
+    if not isinstance(raw_includes, list) or any(
+        not isinstance(entry, str) or not entry
+        for entry in cast(list[object], raw_includes)
+    ):
+        raise ValueError(f"{path}: include must be an array of non-empty strings")
+    includes = cast(list[str], raw_includes)
+    if not includes:
+        return config
+
+    merged: dict[str, Any] = {}
+    active.append(path)
+    try:
+        for entry in includes:
+            if entry == "default":
+                default_path = _resolve_config_path()
+                if default_path is None:
+                    raise FileNotFoundError(
+                        f'{path}: cannot include "default".\n{missing_config_message()}'
+                    )
+                include_path = Path(default_path)
+            else:
+                include_path = path.parent / entry
+            layer = _load_config_file(include_path, active)
+            _merge_config(merged, layer, include_path)
+    finally:
+        active.pop()
+    _merge_config(merged, config, path)
+    return merged
+
+
+def _merge_config(
+    base: dict[str, Any],
+    overlay: dict[str, Any],
+    source: Path,
+    prefix: str = "",
+) -> None:
+    """Merge tables in BASE in place; replace scalar and array values."""
+    for key, value in overlay.items():
+        previous = base.get(key)
+        if isinstance(previous, dict) and isinstance(value, dict):
+            _merge_config(previous, value, source, f"{prefix}{key}.")
+        elif previous is not None and isinstance(previous, dict) != isinstance(value, dict):
+            raise ValueError(f"{source}: cannot merge table with value at {prefix}{key}")
+        else:
+            base[key] = value
 
 
 def resolve_server(config: dict[str, Any]) -> str | None:
