@@ -274,6 +274,7 @@ max-jobs = 1
 partition = 'dev-g'
 nodes = 1
 ntasks = 1
+ntasks-per-node = 1
 cpus-per-task = 4
 gpus = 1
 mem = '60G'
