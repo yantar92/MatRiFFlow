@@ -28,6 +28,7 @@
 """Common routines used across the sub-libraries."""
 import logging
 from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +46,17 @@ def short_path(path: str | Path) -> str:
     """
     name = Path(path).name
     return name if name else str(path)
+
+
+def open_progress_bar(
+        total: int | None,
+        **options: Any) -> AbstractContextManager[Any]:
+    """Open an alive-progress context."""
+    import alive_progress
+
+    # FIXME: remove the Any handle and suppression when upstream typing is released.
+    # https://github.com/rsalmei/alive-progress/issues/306
+    return alive_progress.alive_bar(total, **options)  # pyright: ignore[reportUnknownVariableType]
 
 
 def configure_progress_output():

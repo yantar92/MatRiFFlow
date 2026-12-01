@@ -34,7 +34,7 @@ from pymatgen.transformations.transformation_abc import AbstractTransformation
 from pymatgen.core import (SymmOp, Structure, get_el_sp)
 from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
 from pymatgen.util.typing import SpeciesLike
-from alive_progress import alive_bar
+from matrifflow.common import open_progress_bar
 from matrifflow.pymatgen.core.structure import structure_distance, get_matched_structure
 
 __author__ = "Ihor Radchenko <yantar92@posteo.net>"
@@ -256,11 +256,10 @@ class SymmetryCloneTransformation(AbstractTransformation):
                     return True
             return False
 
-        with alive_bar(len(self.sym_operations),
-                       title='Searching clones',
-                       disable=not progress_bar) as bar:
+        with open_progress_bar(len(self.sym_operations), title='Searching clones',
+                               disable=not progress_bar) as bar:
             for op in self.sym_operations:
-                bar()  # pylint: disable=not-callable
+                bar()
                 clone = structure.copy()
                 clone = apply_operation_keep_lattice(clone, op)
                 if not _member(clone, clones)\

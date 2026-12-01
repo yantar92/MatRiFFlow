@@ -35,7 +35,6 @@ import warnings
 from argparse import Namespace
 from xml.etree.ElementTree import ParseError
 
-from alive_progress import alive_bar
 from pymatgen.analysis.structure_matcher import StructureMatcher
 from pymatgen.core import Structure
 from pymatgen.io.vasp.inputs import Poscar
@@ -43,7 +42,7 @@ from rich.console import Console
 from rich.text import Text
 from termcolor import colored
 
-from matrifflow.common import groupby_cmp
+from matrifflow.common import groupby_cmp, open_progress_bar
 from matrifflow.pymatgen.io.vasp.inputs import Incar, INCAR_GROUP_IGNORE_FIELDS
 from matrifflow.pymatgen.io.vasp.vaspdir import MRFVaspDir
 
@@ -152,7 +151,7 @@ def _read_structures(
         )
 
     structures: list[Structure] = []
-    with alive_bar(len(dir_list), title='Reading VASP dirs') as abar:
+    with open_progress_bar(len(dir_list), title='Reading VASP dirs') as abar:
         for vaspdir, src in zip(dir_list, source):
             abar.text = f'{vaspdir}'
             if src == "vasprun":
@@ -168,7 +167,7 @@ def _read_structures(
                 warnings.warn(
                     f"No vasprun.xml in {vaspdir}.  Skipping (--vasprun)."
                 )
-            abar()  # pylint: disable=not-callable
+            abar()
     return structures
 
 
@@ -355,7 +354,7 @@ def diff_incar(args: Namespace) -> int:
 
     args.dirs = [d for d in args.dirs if os.path.isdir(d)]
     incars: list[Incar] = []
-    with alive_bar(len(args.dirs), title='Reading INCARs') as abar:
+    with open_progress_bar(len(args.dirs), title='Reading INCARs') as abar:
         for vaspdir in args.dirs:
             abar.text = f'{vaspdir}'
             try:
@@ -367,7 +366,7 @@ def diff_incar(args: Namespace) -> int:
                 warnings.warn(
                     f"No INCAR found in {vaspdir}"
                 )
-            abar()  # pylint: disable=not-callable
+            abar()
 
     common_incar, groups = Incar.group_incars(incars)
     assert common_incar is not None

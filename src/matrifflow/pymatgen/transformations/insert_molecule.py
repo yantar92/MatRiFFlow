@@ -31,7 +31,6 @@ import logging
 from collections.abc import Iterable, Sequence
 from typing import cast
 from multiprocessing import Pool
-from alive_progress import alive_bar
 import numpy as np
 from pymatgen.transformations.transformation_abc import AbstractTransformation
 from pymatgen.core import (FloatWithUnit, Structure, Molecule)
@@ -39,6 +38,7 @@ from pymatgen.util.typing import SpeciesLike
 from pymatgen.core.periodic_table import get_el_sp
 from pymatgen.symmetry.analyzer import PointGroupAnalyzer
 from pymatgen.analysis.structure_matcher import StructureMatcher
+from matrifflow.common import open_progress_bar
 from matrifflow.pymatgen.core.structure import reduce_supercell
 
 __author__ = "Ihor Radchenko <yantar92@posteo.net>"
@@ -501,9 +501,8 @@ class InsertMoleculeTransformation(AbstractTransformation):
             if candidate_angles is not None:
                 np.random.shuffle(candidate_angles)
 
-        with alive_bar(n_candidates, enrich_print=False,
-                       dual_line=True, spinner='bubbles')\
-             as progress_bar:
+        with open_progress_bar(n_candidates, enrich_print=False,
+                               dual_line=True, spinner='bubbles') as progress_bar:
 
             def append_inserts_fixed_rotation(
                     euler_angle: Sequence[float] | None = None) -> None:
@@ -520,7 +519,7 @@ class InsertMoleculeTransformation(AbstractTransformation):
                 # filter out the inserts that are too close to each other.
                 accumulate = structure.copy()
                 for coords in candidate_coords:
-                    progress_bar()  # pylint: disable=not-callable
+                    progress_bar()
                     new = self._insert_molecule(
                         structure=accumulate, coords=coords,
                         euler_angle=euler_angle,

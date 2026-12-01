@@ -32,7 +32,6 @@ import warnings
 from collections.abc import Callable, Sequence
 from multiprocessing import Pool
 from typing import TYPE_CHECKING, cast
-from alive_progress import alive_bar
 import numpy as np
 import networkx as nx
 from networkx import MultiDiGraph
@@ -42,6 +41,7 @@ from networkx.algorithms.cycles import (
     _johnson_cycle_search as johnson_cycle_search,  # pyright: ignore[reportAttributeAccessIssue]
 )
 from pymatgen.core import Structure, PeriodicSite
+from matrifflow.common import open_progress_bar
 from matrifflow.pymatgen.core.structure import\
     merge_structures, structure_matches
 from matrifflow.pymatgen.transformations.symmetry_clone\
@@ -118,7 +118,7 @@ class NEB_Graph(_NEBGraphBase):
 
         all_vecs = self.__get_all_vecs()
 
-        with alive_bar(
+        with open_progress_bar(
                 len(all_vecs),
                 title="Adding diffusion paths to graph") as progress_bar:
             for from_idx, to_idx, vec in all_vecs:
@@ -205,7 +205,7 @@ class NEB_Graph(_NEBGraphBase):
 
     def _compute_vecs_multithreaded(self) -> list[tuple[int, int, list[np.ndarray]]]:
         """Compute vectors using multithreading."""
-        with alive_bar(
+        with open_progress_bar(
                 None, title='Computing distance matrix') as progress_bar:
             with Pool() as pool:
                 # pylint: disable=not-callable
@@ -220,7 +220,7 @@ class NEB_Graph(_NEBGraphBase):
 
     def _compute_vecs_singlethreaded(self) -> list[tuple[int, int, list[np.ndarray]]]:
         """Compute vectors without multithreading."""
-        with alive_bar(
+        with open_progress_bar(
                 int(len(self.structures) ** 2 / 2),
                 title='Computing distance matrix') as progress_bar:
             return [
@@ -405,7 +405,7 @@ class NEB_Graph(_NEBGraphBase):
             for idx in idx_connected:
                 must_visit[idx] = True
 
-        with alive_bar(
+        with open_progress_bar(
                 None, title='Auto-detecting cutoff'):
 
             def bfs1(queue: list[int], dist_cutoff: float) -> None:
@@ -523,7 +523,7 @@ def _remove_duplicates(
     else:
         cmp_fun = None
 
-    with alive_bar(len(structures), title='Checking duplicates')\
+    with open_progress_bar(len(structures), title='Checking duplicates')\
          as progress_bar:
         for struct in structures:
             if struct is None:
@@ -707,7 +707,7 @@ def get_neb_pairs(
                 neb_graph.edges(keys=True, data=True)
                 if data['energy_barrier'] >= 1E-9]
     logger.info('Removing high-energy barriers')
-    with alive_bar(
+    with open_progress_bar(
             len(barriers),
             title='Removing high-energy barriers',
     ) as progress_bar:
@@ -737,7 +737,7 @@ def get_neb_pairs(
                  for from_idx, to_idx, key, distance
                  in neb_graph.edges(keys=True, data='distance')]
         n_edges = len(edges)
-        with alive_bar(
+        with open_progress_bar(
                 n_edges, title='Removing compound paths') as progress_bar:
             for edge_len, from_idx, to_idx, key in sorted(edges, reverse=True):
                 data = neb_graph.edges[from_idx, to_idx, key]
@@ -786,7 +786,7 @@ def get_neb_pairs(
         edges.append((from_idx, to_idx, key))
         dists.append(dist)
     n_edges = len(edges)
-    with alive_bar(
+    with open_progress_bar(
             n_edges,
             title='Removing equivalent paths') as progress_bar:
         for dist, (from_idx, to_idx, key) in sorted(zip(dists, edges)):
