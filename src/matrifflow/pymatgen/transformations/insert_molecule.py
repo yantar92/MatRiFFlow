@@ -482,10 +482,10 @@ class InsertMoleculeTransformation(AbstractTransformation):
 
         candidate_coords = self._get_site_grid(structure)
         candidate_angles = self._candidate_angles
-        structure_inserts = []
+        structure_inserts: list[Structure] = []
         # Inserted positions.  To be used for sorting.
-        structure_inserts_positions = []
-        known_inserts = []
+        structure_inserts_positions: list[list[Sequence[float] | None]] = []
+        known_inserts: list[Structure] = []
 
         cutoff = max([self._get_largest_radius(structure),
                       self._get_largest_radius(self.molecule)])

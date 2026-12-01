@@ -107,8 +107,8 @@ warnings.showwarning = custom_showwarning
 
 
 @cachetools.func.ttl_cache(maxsize=None, ttl=10)
-def _slurm_get_queue():
-    """Get current slurm queue, as a list of strings.
+def _slurm_get_queue() -> list[bytes]:
+    """Get the current Slurm queue as a list of byte strings.
     The returned list is from the output of squeue -O %Z command.
     """
     if shutil.which("squeue") is None:
@@ -529,7 +529,7 @@ def status(args: Namespace) -> int:
         vaspdirs = MRFVaspDir.read_vaspdirs(
             args.dir, path_filter=include_dirp)
 
-    paths_no_output = []
+    paths_no_output: list[str] = []
     for wdir, vaspdir in vaspdirs.items():
         has_slurm = False
         # Assume that vaspdir is valid as long as it has slurm logs

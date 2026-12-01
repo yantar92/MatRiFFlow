@@ -330,22 +330,23 @@ def analyze(args: Namespace) -> int:
     vaspdirs = MRFVaspDir.read_vaspdirs(args.dir, path_filter=include_dirp)
 
     all_fields = [k for k in ALL_FIELDS if k not in ('dir', 'incar_group')]
-    if args.fields is not None:
-        base_fields = all_fields if 'ALL' in args.fields else list(args.fields)
+    fields: list[str] | None = args.fields
+    if fields is not None:
+        base_fields = all_fields if 'ALL' in fields else fields
     elif args.format == 'table':
         base_fields = list(DEFAULT_FIELDS)
     else:
         base_fields = all_fields
-    selected_fields = [f for f in base_fields if f not in args.exclude_fields]
+    exclude_fields: list[str] = args.exclude_fields
+    selected_fields = [field for field in base_fields if field not in exclude_fields]
 
-    all_data = {}
-    all_data['dir'] = []
+    all_data: dict[str, list[object]] = {'dir': []}
     if not args.nogroup:
         all_data['incar_group'] = []
     for field in selected_fields:
         all_data[field] = []
 
-    file_groups = {}
+    file_groups: dict[str, int] = {}
     if not args.nogroup:
         incars = []
         for _, vaspdir in vaspdirs.items():

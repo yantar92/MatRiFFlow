@@ -45,6 +45,7 @@ import logging
 import shutil
 import tomllib
 from pathlib import Path
+from typing import cast
 
 logger = logging.getLogger(__name__)
 
@@ -118,8 +119,8 @@ def _merge_toml(
 
         # Recurse into sections.
         if isinstance(value, dict):
-            sub_raw = raw_val if isinstance(raw_val, dict) else {}
-            sub_defaults = default if isinstance(default, dict) else {}
+            sub_raw = cast(dict[str, object], raw_val) if isinstance(raw_val, dict) else {}
+            sub_defaults = cast(dict[str, object], default) if isinstance(default, dict) else {}
             sub_merged = _merge_toml(
                 value, sub_raw, sub_defaults,
                 is_bootstrap=is_bootstrap,
@@ -165,11 +166,12 @@ def _format_toml(values: dict[str, object]) -> str:
     for key in sorted(values):
         val = values[key]
         if isinstance(val, dict):
+            table = cast(dict[str, object], val)
             if lines:
                 lines.append('')
             lines.append(f'[{key}]')
-            for sub_key in sorted(val):
-                lines.append(f'{sub_key} = {_toml_format_value(val[sub_key])}')
+            for sub_key in sorted(table):
+                lines.append(f'{sub_key} = {_toml_format_value(table[sub_key])}')
         else:
             lines.append(f'{key} = {_toml_format_value(val)}')
     return '\n'.join(lines)

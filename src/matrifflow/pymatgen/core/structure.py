@@ -329,7 +329,7 @@ def structure_diff(
     else:
         str2 = structure2
 
-    vectors = []
+    vectors: list[np.ndarray] = []
     # Returns cartesian!
     diff_matrix = pbc_shortest_vectors(
         str1.lattice, str1.frac_coords, str2.frac_coords,
@@ -401,7 +401,7 @@ def structure_distance(
         return_d2=True)
 
     displaced_sites = 0
-    tot_distance_square = 0
+    tot_distance_square: int | np.float64 = 0
     max_dist_square = None
     if max_dist is not None:
         max_dist_square = max_dist * max_dist

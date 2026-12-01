@@ -36,8 +36,9 @@ import logging
 from xml.etree.ElementTree import ParseError
 from pathlib import Path
 from dataclasses import dataclass, fields, field
+from collections.abc import Sequence
 import numpy as np
-from typing import Any
+from typing import Any, ClassVar, cast
 from pymatgen.core import Species, DummySpecies, Structure
 from pymatgen.io.vasp.sets import VaspInputSet, BadInputSetWarning
 from pymatgen.io.vasp.inputs import (
@@ -165,7 +166,9 @@ class MRFVaspInputSet(VaspInputSet):
     no_incar: bool = False
     # __structure: Structure | None = None
 
-    CONFIG = {'INCAR': {}, 'POTCAR_FUNCTIONAL': POTCAR_FUNCTIONAL_DEFAULT}
+    CONFIG: ClassVar[dict[str, Any]] = {
+        'INCAR': {}, 'POTCAR_FUNCTIONAL': POTCAR_FUNCTIONAL_DEFAULT,
+    }
 
     # @property
     # def structure(self):
@@ -210,7 +213,7 @@ class MRFVaspInputSet(VaspInputSet):
         kpoints = super().kpoints
         assert kpoints is not None
 
-        kpts = kpoints.kpts
+        kpts = cast(Sequence[Sequence[float]], kpoints.kpts)
         if kpoints.num_kpts == 0 and len(kpts) == 1\
            and not kpts[0] == (1, 1, 1):
             n_atoms = len(self.structure)
@@ -238,7 +241,7 @@ class MRFVaspInputSet(VaspInputSet):
     @property
     def incar_updates(self) -> dict[str, Any]:
         """INCAR updates derived from the functional choice."""
-        incar_updates = {}
+        incar_updates: dict[str, Any] = {}
         if isinstance(self.functional, str):
             self.functional = self.functional.lower()
         if self.functional:
@@ -455,8 +458,8 @@ class MRFVaspInputSet(VaspInputSet):
         # entries are dropped and only non-default values are written.
         raw_potcar = raw_existing.get('POTCAR', {})
         potcar_defaults = dict(POTCAR_RECOMMENDED)
-        for element in set(potcar_mapping) | set(
-                raw_potcar if isinstance(raw_potcar, dict) else {}):
+        existing_elements = cast(dict[str, object], raw_potcar) if isinstance(raw_potcar, dict) else {}
+        for element in set(potcar_mapping) | set(existing_elements):
             potcar_defaults.setdefault(element, element)
 
         defaults: dict[str, object] = {
@@ -1074,14 +1077,14 @@ class MRFNEBVaspInputSet(MRFDerivedInputSet):
         """
         if self.fix_cutoff is None:
             return None
-        moved_idxs = []
+        moved_idxs: list[int] = []
         first = images[0]
         last = images[-1]
         for idx in range(len(images[0])):
             dist = first[idx].distance(last[idx])
             if dist >= 0.5:
                 moved_idxs.append(idx)
-        idxs_to_fix = []
+        idxs_to_fix: list[int] = []
         for idx in moved_idxs:
             for image in images:
                 for idx2, site in enumerate(image):

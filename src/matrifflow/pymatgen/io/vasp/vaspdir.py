@@ -377,7 +377,7 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
         pages.  This keeps the scan fast even on LUSTRE where the
         data database may be tens of GB.
         """
-        result = {}
+        result: dict[str, dict[str, Any]] = {}
         cursor = txn.cursor(db=cls._lmdb_meta_db)
         for raw_key, raw_val in cursor:
             try:
@@ -576,7 +576,8 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
         data = self._lmdb_get(self._index_key())
         if data is _MISSING or not isinstance(data, dict):
             return None
-        return data
+        # The per-directory index is written with string keys.
+        return cast(dict[str, object], data)
 
     _PENDING_FLUSH_THRESHOLD: typing.ClassVar[int] = 200
 
@@ -776,7 +777,7 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
             paths = [Path(p) for p in rootpath]
         else:
             paths = [Path(rootpath)]
-        valid_paths = {}
+        valid_paths: dict[str, MRFVaspDir] = {}
         walk_it = cast(
             Collection[tuple[Path, list[str], list[str]]],
             itertools.chain.from_iterable(p.walk() for p in paths),
@@ -918,7 +919,7 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
         files = Vasplog.vasp_log_files(self.path)
         if files is None:
             return []
-        logs = []
+        logs: list[Vasplog | Outcar] = []
         for f in files:
             try:
                 log = self[f.name]

@@ -230,7 +230,7 @@ def main() -> int:
     # subcommand modules yet.  ``add_help=False`` keeps a subparser's
     # built-in ``-h`` from firing on the probe parse below, before its
     # subcommand-specific flags have been registered.
-    subparser_by_name = {}
+    subparser_by_name: dict[str, argparse.ArgumentParser] = {}
     for name, spec in _SUBCOMMANDS.items():
         subparser_by_name[name] = subparsers.add_parser(
             name,

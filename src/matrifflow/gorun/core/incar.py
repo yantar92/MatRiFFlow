@@ -44,7 +44,7 @@ from __future__ import annotations
 import shutil
 import tomllib
 from pathlib import Path
-from typing import AbstractSet
+from typing import AbstractSet, cast
 
 from termcolor import colored
 
@@ -99,7 +99,7 @@ def _resolve_default_value(
     if section is not None and section in defaults:
         section_dict = defaults[section]
         if isinstance(section_dict, dict) and key in section_dict:
-            return section_dict[key]
+            return cast(dict[object, object], section_dict)[key]
     if key in defaults and not isinstance(defaults[key], dict):
         return defaults[key]
     return _NO_DEFAULT

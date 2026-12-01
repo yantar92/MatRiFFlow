@@ -269,7 +269,7 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
         mapping: dict[str, str | None] = {}
         for key, val in cls.DEFAULTS.items():
             if isinstance(val, dict):
-                for sub_key in val:
+                for sub_key in cast(dict[str, object], val):
                     mapping[sub_key] = key
             else:
                 mapping[key] = None

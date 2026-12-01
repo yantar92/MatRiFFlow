@@ -31,8 +31,8 @@ import warnings
 import logging
 import re
 import os
-from typing import Any
-from collections.abc import Iterable
+from typing import Any, cast
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from monty.json import MSONable
@@ -165,10 +165,14 @@ class Vasprun(pmgVasprun):
         final_forces = np.array(self.ionic_steps[-1]['forces'])
 
         # Get selective dynamics info if available
-        selective_dynamics = None
+        selective_dynamics: Sequence[Sequence[bool]] | None = None
         if hasattr(self.final_structure, 'site_properties')\
            and 'selective_dynamics' in self.final_structure.site_properties:
-            selective_dynamics = self.final_structure.site_properties['selective_dynamics']
+            # pymatgen aggregates the selective-dynamics flags from each site.
+            selective_dynamics = cast(
+                Sequence[Sequence[bool]],
+                self.final_structure.site_properties['selective_dynamics'],
+            )
 
         max_force = 0
         for i, force in enumerate(final_forces):
@@ -453,8 +457,8 @@ class VasplogMixin:
             line in first-seen order and ``line_counts`` maps each
             line to its total number of occurrences.
         """
-        lines = []
-        line_counts = {}
+        lines: list[str] = []
+        line_counts: dict[str, int] = {}
         for line in raw_lines:
             line = line.strip()
             if line in line_counts:
@@ -571,7 +575,7 @@ class VasplogMixin:
         """
         # Pre-compile all patterns
         exclude_re = [re.compile(p) for p in log_matchers.get('__exclude', [])]
-        context_rules = log_matchers.get('__context', {})
+        context_rules: dict[str, int] = log_matchers.get('__context', {})
         extra_msgs = log_matchers.get('__extra_message', {})
 
         # Build matcher dictionary {compiled_pattern: warn_name}

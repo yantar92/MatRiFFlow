@@ -40,8 +40,9 @@ import subprocess
 import sys
 from argparse import Namespace
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 import numpy as np
+from numpy.typing import NDArray
 from termcolor import colored
 from pymatgen.io.vasp.outputs import Vasprun
 from matrifflow.pymatgen.cli.mrf_derive import atat as derive_atat
@@ -134,7 +135,7 @@ def run_atat_structure(
             print(colored("str.out has atoms too close to each other", "red"))
             return 1
 
-        kpts = np.array(inputset.kpoints.kpts[0])
+        kpts: NDArray[np.number[Any]] = np.array(inputset.kpoints.kpts[0])
         if (np.any(kpts <= 3) and not np.all(kpts <= 3)
                 and kpts[kpts <= 3].size > 1):
             Path('error').touch()

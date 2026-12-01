@@ -226,7 +226,7 @@ class SymmetryCloneTransformation(AbstractTransformation):
             list[Structure]: Distinct clones with one-to-one site
             matching and ``symop`` properties.
         """
-        clones = []
+        clones: list[Structure] = []
 
         def _member(structure: Structure, clones: list[Structure]) -> bool:
             """Check whether a structure is equivalent to any in a list.

@@ -111,7 +111,7 @@ class NEB_Graph(_NEBGraphBase):
             self.structures = structures
         self.multithread = multithread
         self.jimage_idxs = jimage_idxs
-        self.__cycle_cache = []
+        self.__cycle_cache: list[list[int]] = []
 
         if structures is None:
             return
@@ -506,7 +506,7 @@ def _remove_duplicates(
         list[Structure | None]: Input list with duplicates replaced by
         None, preserving order.
     """
-    uniq_structures = []
+    uniq_structures: list[Structure | None] = []
     logger.info(
         "gen_neb_pairs: Checking duplicates among %d structures...",
         len(structures))
@@ -615,7 +615,7 @@ def get_neb_pairs(
         )
 
     # Compute all the symmetrically equivalent structure clones
-    all_clones = []
+    all_clones: list[Structure] = []
     for idx, struct in enumerate(uniq_structures):
         if struct is None:
             continue
@@ -643,7 +643,7 @@ def get_neb_pairs(
     # Select structures that must remain connected in the graph
     # Currently, we simply maintain connectivity of the lowest-energy
     # structures (maybe through higher-energy intermediates).
-    energies = []
+    energies: list[float] = []
     assert neb_graph.structures is not None
     for idx, struct in enumerate(neb_graph.structures):
         energy = struct.properties.get('final_energy')
@@ -776,11 +776,11 @@ def get_neb_pairs(
 
     # Get rid of symmetrically equivalent diffusion paths.
     logger.info("Searching unique diffusion paths")
-    unique_edges = []
-    merged_pairs = []
-    _known_dists = []
+    unique_edges: list[tuple[float, int, int, int]] = []
+    merged_pairs: list[Structure] = []
+    _known_dists: list[float] = []
     edges = []
-    dists = []
+    dists: list[float] = []
     for from_idx, to_idx, key, dist in\
             neb_graph.edges(data='distance', keys=True):
         edges.append((from_idx, to_idx, key))
@@ -831,7 +831,7 @@ def get_neb_pairs(
         return (origin_struct, target_struct)
 
     # Use full displacement vector to produce final diffusion point.
-    pairs = []
+    pairs: list[tuple[Structure, Structure]] = []
     for _, from_idx, to_idx, key in unique_edges:
         pairs.append(get_pair(from_idx, to_idx, key))
 

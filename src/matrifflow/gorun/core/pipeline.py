@@ -249,7 +249,7 @@ def dispatch_run(args: Namespace, adapter: SoftwareAdapter) -> int:
         _backup_current_dir(cwd, excludes=adapter.backup_excludes())
 
     # ---- 6. Prepare inputs ----
-    keep = set(args.keep) if args.keep else set()
+    keep: set[str] = set(args.keep or ())
     adapter.prepare_inputs(cwd, keep=keep, force=args.force)
 
     # ---- 7. Clear old slurm logs ----

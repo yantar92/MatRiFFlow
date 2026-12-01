@@ -111,7 +111,7 @@ def groupby_cmp(
         list[list]: List of grouped lists.  Each sublist contains elements
         that are pairwise equivalent according to cmp_eq.
     """
-    groups = []
+    groups: list[list[Any]] = []
     for item in lst:
         title = title_function(item) if title_function is not None else "??"
         for group in groups:

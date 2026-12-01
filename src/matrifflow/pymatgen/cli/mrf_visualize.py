@@ -577,7 +577,7 @@ def _atat_plot_calculated_energies(
         gs['concentration'], gs['energy'],
         'o-', fillstyle='none', color='black',
         label='calculated gs')
-    error_groups = {}
+    error_groups: dict[str, list[tuple[float, float]]] = {}
     for idx in erred['index']:
         error_dir = Path(f"{idx}")
         for err_file in error_dir.glob("error_*"):
@@ -1032,7 +1032,7 @@ def _hull_get_entries_recursively(
 
     vaspdirs = MRFVaspDir.read_vaspdirs(root, path_filter=path_filter)
 
-    entries = []
+    entries: list[ComputedStructureEntry] = []
     n_skipped = 0
     n_vaspdirs = len(vaspdirs)
     for vasp_path, vaspdir in alive_it(
@@ -1347,7 +1347,7 @@ def _hull_get_entries_from_pickle(
         df = eval(filter_expr, {"df": df, "pd": pd})
         print(f"Filter applied: {n_before} -> {len(df)} structures retained")
 
-    entries = []
+    entries: list[ComputedStructureEntry] = []
     has_id_column = id_column is not None and id_column in df.columns
     for idx, row in df.iterrows():
         atoms = row[structure_column]
@@ -1741,9 +1741,10 @@ def voltage(args: Namespace) -> int:
     )
 
     # Extract voltage profile data
-    plotter = VoltageProfilePlotter(xaxis=args.xaxis)
+    xaxis: str = args.xaxis
+    plotter = VoltageProfilePlotter(xaxis=xaxis)
     x, voltage = plotter.get_plot_data(electrode, term_zero=False)
-    capacity = []
+    capacity: list[float] = []
     cap_acc = 0
     sub_electrodes = electrode.get_sub_electrodes(adjacent_only=True)
     normalization_mass = sub_electrodes[0].voltage_pairs[0].mass_charge

@@ -205,7 +205,7 @@ def parse_time_limit(value: str) -> str:
 def get_user_sbatch_args(script_args: argparse.Namespace) -> dict[str, str]:
     """Extract explicit sbtach arguments from SCRIPT_ARGS.
     """
-    sbatch_args = {}
+    sbatch_args: dict[str, str] = {}
     if script_args.number_of_nodes is not None:
         sbatch_args['nodes'] = str(script_args.number_of_nodes)
     if script_args.time_limit is not None:

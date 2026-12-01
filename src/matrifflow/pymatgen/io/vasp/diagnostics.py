@@ -77,10 +77,10 @@ class VaspWarningRecord(MSONable):
 
     name: str
     message: str
-    tips: list[str] = field(default_factory=list)
+    tips: list[str] = field(default_factory=list[str])
     count: int = 1
     source: str | None = None
-    metadata: dict[Any, Any] = field(default_factory=dict)
+    metadata: dict[Any, Any] = field(default_factory=dict[Any, Any])
 
     def merge(self, other: "VaspWarningRecord") -> "VaspWarningRecord":
         """Combine ``other`` into this record.

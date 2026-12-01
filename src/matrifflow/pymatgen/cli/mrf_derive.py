@@ -663,7 +663,7 @@ def fix(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
         raise ValueError(f"Could not parse constraints: {args.constraints}") from e
 
     # Clean constraints to ensure boolean lists
-    cleaned_constraints = {}
+    cleaned_constraints: dict[object, list[bool]] = {}
     for sp, constr in constraints.items():
         try:
             cleaned_constraints[sp] = [bool(x) for x in constr]
@@ -726,13 +726,14 @@ def incar(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
     Returns:
         dict: ``{'inputsets': [inputset]}``.
     """
-    incar_overrides = {}
-    if args.parameters is None:
+    incar_overrides: dict[str, str | None] = {}
+    parameters: list[str] | None = args.parameters
+    if parameters is None:
         warnings.warn(
             "No INCAR settings provided.  Creating a copy of the inputs."
         )
     else:
-        for str_val in args.parameters:
+        for str_val in parameters:
             key, val = str_val.split(":")
             if val == 'None':
                 val = None
@@ -797,13 +798,14 @@ def potcar(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
     Returns:
         dict: ``{'inputsets': [inputset]}``.
     """
-    potcar_overrides = {}
-    if not args.parameters:
+    potcar_overrides: dict[str, str] = {}
+    parameters: list[str] | None = args.parameters
+    if not parameters:
         warnings.warn(
             "No POTCAR settings provided.  Creating a copy of the inputs."
         )
     else:
-        for str_val in args.parameters:
+        for str_val in parameters:
             if ":" not in str_val:
                 raise ValueError(
                     f"Invalid POTCAR setting {str_val!r}.  "
@@ -1505,6 +1507,7 @@ def neb_diffusion(args: Namespace) -> dict[str, list[MRFNEBVaspInputSet]]:
         args.cutoff = float(args.cutoff)
 
     logger.info("Reading prototype from %s", args.input_directory)
+    prototype: Structure
     if os.path.isdir(args.input_directory):
         prototype_run = _read_vasprun(args.input_directory)
         prototype = prototype_run.final_structure
@@ -1512,7 +1515,7 @@ def neb_diffusion(args: Namespace) -> dict[str, list[MRFNEBVaspInputSet]]:
         # Try to load structure from file
         prototype = pmg.Structure.from_file(args.input_directory)
 
-    structures = []
+    structures: list[Structure] = []
     for struct_path in args.diffusion_points:
         logger.info("Reading structure from %s", struct_path)
         structure_run = _read_vasprun(struct_path)
@@ -1598,7 +1601,7 @@ def derive(args: Namespace) -> int:
     data = args.func_derive(args)
     inputsets = data['inputsets']
 
-    output_dir_prefix = os.path.basename(
+    output_dir_prefix: str = os.path.basename(
         os.path.abspath(args.input_directory)) + "."
     if args.output_prefix is not None:
         output_dir_prefix = args.output_prefix

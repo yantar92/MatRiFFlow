@@ -151,7 +151,7 @@ def _read_structures(
             "Re-run with --poscar or --vasprun to choose explicitly."
         )
 
-    structures = []
+    structures: list[Structure] = []
     with alive_bar(len(dir_list), title='Reading VASP dirs') as abar:
         for vaspdir, src in zip(dir_list, source):
             abar.text = f'{vaspdir}'
@@ -181,7 +181,7 @@ def _copy_structures_to(
         directory: Target directory to copy source directories into.
     """
     source_dirs = [s.properties['source_dir'] for s in structures]
-    subdirs = []
+    subdirs: list[str] = []
     print(f"Copying unique structures to '{directory}'...", end='', flush=True)
     for idx, source in enumerate(source_dirs):
         if os.path.isabs(source):
@@ -354,7 +354,7 @@ def diff_incar(args: Namespace) -> int:
     """
 
     args.dirs = [d for d in args.dirs if os.path.isdir(d)]
-    incars = []
+    incars: list[Incar] = []
     with alive_bar(len(args.dirs), title='Reading INCARs') as abar:
         for vaspdir in args.dirs:
             abar.text = f'{vaspdir}'
