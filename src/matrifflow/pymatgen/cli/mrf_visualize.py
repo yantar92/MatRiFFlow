@@ -45,7 +45,7 @@ from matplotlib.font_manager import FontProperties
 from matplotlib.lines import Line2D
 import numpy as np
 from pymatgen.core import Element, Composition
-from pymatgen.io.ase import AseAtomsAdaptor
+from pymatgen.io.ase import AseAtomsAdaptor, Atoms
 from pymatgen.entries.computed_entries import (
     ComputedStructureEntry,
     GibbsComputedStructureEntry,
