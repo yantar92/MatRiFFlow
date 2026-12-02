@@ -68,11 +68,10 @@ def configure_progress_output():
     setting; call it once at each CLI entry point.
     """
     import sys
-    from alive_progress import config_handler
-    # alive_progress 3.1.5 monkey-patches ``set_global`` onto the
-    # ``config_handler`` callable.  Pyright only sees the function type
-    # and cannot resolve the attached attribute.
-    config_handler.set_global(file=sys.stderr)  # pyright: ignore[reportFunctionMemberAccess]
+    import alive_progress
+
+    # alive_progress attaches set_global to the config_handler function.
+    getattr(alive_progress.config_handler, 'set_global')(file=sys.stderr)
 
 
 def suppress_spglib_warnings():
