@@ -29,7 +29,40 @@
 
 from __future__ import annotations
 
-from matrifflow.common import groupby_cmp, short_path
+import subprocess
+import sys
+
+import pytest
+
+from matrifflow.common import groupby_cmp, require_type, short_path
+
+
+def test_require_type_preserves_identity() -> None:
+    """Narrowing returns the original object without copying it."""
+    value: object = [1, 2]
+    assert require_type(value, list) is value
+
+
+def test_require_type_accepts_subclasses() -> None:
+    """Runtime type checks accept subclasses of the expected class."""
+    assert require_type(True, int) is True
+
+
+def test_require_type_rejects_wrong_type() -> None:
+    """An incorrect type assumption raises when assertions are enabled."""
+    with pytest.raises(AssertionError):
+        require_type('not an integer', int)
+
+
+def test_require_type_optimized() -> None:
+    """Optimized Python returns the original value without checking its type."""
+    result = subprocess.run(
+        [sys.executable, '-O', '-c',
+         'from matrifflow.common import require_type; '
+         + 'value = object(); '
+         + 'raise SystemExit(0 if require_type(value, int) is value else 1)'],
+        capture_output = True, text = True, check = False)
+    assert result.returncode == 0, result.stderr
 
 
 def test_groupby_cmp_groups_equivalent() -> None:

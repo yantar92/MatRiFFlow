@@ -50,6 +50,9 @@ import torch
 
 import mace.modules.loss as mace_loss
 from mace.tools.scatter import scatter_sum
+from mace.tools.torch_geometric import Batch
+
+from matrifflow.common import require_type
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +102,7 @@ mace_loss.WeightedEnergyForcesStressLoss = MaskedEnergyForcesStressLoss
 ## Masked helpers
 
 def _masked_energy(
-    ref,
+    ref: Batch,
     pred: dict[str, torch.Tensor],
     mask: torch.Tensor,
     ddp: bool | None,
@@ -123,23 +126,24 @@ def _masked_energy(
 
     predicted_energy = scatter_sum(
         hybrid_node_energy,
-        ref['batch'],
+        require_type(ref['batch'], torch.Tensor),
         dim=0,
         dim_size=ref.num_graphs,
     )
-    natoms_per_config = ref.ptr[1:] - ref.ptr[:-1]
+    ptr = require_type(ref['ptr'], torch.Tensor)
+    natoms_per_config = ptr[1:] - ptr[:-1]
     raw_loss = (
-        ref.weight
-        * ref.energy_weight
+        require_type(ref['weight'], torch.Tensor)
+        * require_type(ref['energy_weight'], torch.Tensor)
         * torch.square(
-            (ref['energy'] - predicted_energy) / natoms_per_config,
+            (require_type(ref['energy'], torch.Tensor) - predicted_energy) / natoms_per_config,
         )
     )
     return mace_loss.reduce_loss(raw_loss, ddp)
 
 
 def _masked_forces(
-    ref,
+    ref: Batch,
     pred: dict[str, torch.Tensor],
     mask: torch.Tensor,
     ddp: bool | None,
@@ -150,24 +154,25 @@ def _masked_forces(
     only supervised atoms drive the force loss.
     """
     mask_2d = mask.view(-1, 1)
-    natoms_per_config = ref.ptr[1:] - ref.ptr[:-1]
+    ptr = require_type(ref['ptr'], torch.Tensor)
+    natoms_per_config = ptr[1:] - ptr[:-1]
     config_weight = torch.repeat_interleave(
-        ref.weight, natoms_per_config,
+        require_type(ref['weight'], torch.Tensor), natoms_per_config,
     ).unsqueeze(-1)
     config_forces_weight = torch.repeat_interleave(
-        ref.forces_weight, natoms_per_config,
+        require_type(ref['forces_weight'], torch.Tensor), natoms_per_config,
     ).unsqueeze(-1)
     raw_loss = (
         config_weight
         * config_forces_weight
         * mask_2d
-        * torch.square(ref['forces'] - pred['forces'])
+        * torch.square(require_type(ref['forces'], torch.Tensor) - pred['forces'])
     )
     return mace_loss.reduce_loss(raw_loss, ddp)
 
 
 def _masked_stress(
-    ref,
+    ref: Batch,
     pred: dict[str, torch.Tensor],
     mask: torch.Tensor,
     ddp: bool | None,
@@ -197,16 +202,16 @@ def _masked_stress(
 
     predicted_stress = scatter_sum(
         hybrid_atomic_stresses,
-        ref['batch'],
+        require_type(ref['batch'], torch.Tensor),
         dim=0,
         dim_size=ref.num_graphs,
     )
-    config_weight = ref.weight.view(-1, 1, 1)
-    config_stress_weight = ref.stress_weight.view(-1, 1, 1)
+    config_weight = require_type(ref['weight'], torch.Tensor).view(-1, 1, 1)
+    config_stress_weight = require_type(ref['stress_weight'], torch.Tensor).view(-1, 1, 1)
     raw_loss = (
         config_weight
         * config_stress_weight
-        * torch.square(ref['stress'] - predicted_stress)
+        * torch.square(require_type(ref['stress'], torch.Tensor) - predicted_stress)
     )
     return mace_loss.reduce_loss(raw_loss, ddp)
 

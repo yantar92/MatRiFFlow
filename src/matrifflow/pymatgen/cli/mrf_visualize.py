@@ -53,6 +53,7 @@ from pymatgen.entries.computed_entries import (
 from pymatgen.apps.battery.insertion_battery import InsertionElectrode
 from pymatgen.apps.battery.plotter import VoltageProfilePlotter
 from pymatgen.analysis.phase_diagram import PhaseDiagram, PDPlotter
+from matrifflow.common import require_type
 from matrifflow.pymatgen.core.structure import MRFStructure as Structure
 from matrifflow.pymatgen.core.structure import merge_structures, structure_distance
 from matrifflow.pymatgen.io.vasp.vaspdir import MRFVaspDir
@@ -426,7 +427,7 @@ def _atat_plot_fitted_energies(
         erange: tuple[float, float] | None = None) -> None:
     """Plot Fitted energies at AX axis.
     """
-    newgs = predstr[predstr['status'].str.contains('g')]
+    newgs = require_type(predstr[predstr['status'].str.contains('g')], pd.DataFrame)
 
     ax.set_title('Fitted Energies')
     ax.set_xlabel('Concentration')
@@ -537,9 +538,9 @@ def _atat_plot_calculated_energies(
 ) -> None:
     """Plot Fitted energies at AX axis.
     """
-    erred = predstr[
-        predstr['status'].str.contains('e')
-        & ~predstr['status'].str.contains('b')]
+    erred = require_type(
+        predstr[predstr['status'].str.contains('e') & ~predstr['status'].str.contains('b')],
+        pd.DataFrame)
 
     ax.set_title('Calculated Energies')
     ax.set_xlabel('Concentration')
@@ -1336,7 +1337,7 @@ def _hull_get_entries_from_pickle(
     Returns:
         List of ComputedStructureEntry objects.
     """
-    df = pd.read_pickle(path)
+    df = require_type(pd.read_pickle(path), pd.DataFrame)
     print(f"Read database: {path}")
     print(df)
     print(f"Columns: {df.columns}")
@@ -1344,19 +1345,15 @@ def _hull_get_entries_from_pickle(
 
     n_before = len(df)
     if filter_expr:
-        df = eval(filter_expr, {"df": df, "pd": pd})
+        df = require_type(eval(filter_expr, {"df": df, "pd": pd}), pd.DataFrame)
         print(f"Filter applied: {n_before} -> {len(df)} structures retained")
 
     entries: list[ComputedStructureEntry] = []
     has_id_column = id_column is not None and id_column in df.columns
     for idx, row in df.iterrows():
-        atoms = row[structure_column]
-        total_energy = row[energy_column]
-        assert isinstance(total_energy, float)
-
-        # pymatgen annotates get_structure()'s argument as the fallback
-        # ``pymatgen.io.ase.Atoms`` stub, which pyright treats as distinct
-        # from ``ase.atoms.Atoms``.  The value is an ASE Atoms object.
+        atoms = require_type(row[structure_column], Atoms)
+        total_energy = require_type(row[energy_column], float)
+        # Pymatgen's annotation refers to its fallback Atoms class.
         structure = AseAtomsAdaptor.get_structure(cast(Any, atoms))
 
         entry = ComputedStructureEntry(structure, total_energy)

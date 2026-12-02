@@ -30,9 +30,23 @@ import logging
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 logger = logging.getLogger(__name__)
+
+_T = TypeVar('_T')
+
+
+def require_type(value: object, expected_type: type[_T]) -> _T:
+    """Return VALUE narrowed to EXPECTED_TYPE.
+
+    Assert the runtime type when assertions are enabled. Under Python's
+    optimization option (-O), return VALUE without checking its type.
+    EXPECTED_TYPE must be a class accepted by isinstance;
+    parameterized generics such as list[int] are not supported.
+    """
+    assert isinstance(value, expected_type)
+    return value
 
 
 def short_path(path: str | Path) -> str:
