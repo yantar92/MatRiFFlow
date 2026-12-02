@@ -35,10 +35,10 @@ fixing unexpected failures, and monitoring the physical consistency of
 the results.
 
 MatRiFFlow is a command-line interface (CLI) and a Python library that
-streamlines common tasks during computational workflow development of
-atomistic calculations using VASP [@kresse_efficient_1996]. It enables
-quick experimentation with elements of more complex workflows and
-detects anomalies in running, failed, and (nominally) finished
+streamlines common tasks during workflow development for atomistic
+calculations using VASP [@kresse_efficient_1996]. It enables quick
+experimentation with elements of more complex workflows and detects
+anomalies in running, failed, and (nominally) finished
 calculations. It also provides tooling to understand and test fixes
 for the identified issues before integrating them into larger
 workflows. MatRiFFlow works directly with VASP outputs, remaining
@@ -111,10 +111,10 @@ calculation results (`mrf analyze`, `mrf diff`); (3) quickly creating
 new VASP inputs – from scratch or using existing, possibly failed,
 calculations (`mrf create`, `mrf derive`); (4) running the
 calculations on configured supercomputers (`mrf run`). The modules can
-be used to implement simple workflows, where more complex workflow
-libraries are overkill. However, the primary use case is using
-appropriate CLI modules to augment workflow development with one of
-the existing workflow libraries of the user's choice.
+be used to implement simple workflows, where complex workflow
+libraries are unnecessary. However, the primary use case is using CLI
+modules to augment workflow development with the user's chosen
+workflow library.
 
 ![MatRiFFlow is a tool assisting iterative workflow
  development. Rather than replacing the existing workflow managers,
@@ -125,7 +125,7 @@ the existing workflow libraries of the user's choice.
 The CLI implementation is inspired by Pymatgen's `pmg` CLI. `mrf
 analyze` and `mrf diff` are extensions of Pymatgen's `pmg analyze` and
 `pmg structure --group`, tailored to compare VASP calculations and
-detect outliers. `mrf analyze` augments Pymatgen's idea of a table
+detect outliers. `mrf analyze` augments Pymatgen's table
 summary of multiple calculations by indicating the INCAR setting
 differences, flagging potentially unreliable energies, and reporting
 geometry changes after structure relaxation. `mrf diff` allows finding
@@ -160,16 +160,15 @@ the graphite-Na system is illustrated in \autoref{fig:example}.
  intentional in this particular workflow.\label{fig:example}](example.png)
 
 `mrf run` is an optional module to submit or re-submit VASP
-calculations in the current directory, or in bulk. While not strictly
-necessary for the users of workflow libraries, the module is handy for
-quick experimentation in conjunction with `mrf create` and `mrf
-derive`, as it takes care of supercomputer-specific VASP setup,
-creating standard files like `POTCAR` or `vdw_kernel.bindat`, backing
-up old failed VASP calculations, and avoiding erroneous submissions of
-already-converged or running calculations.
+calculations in the current directory, or in bulk. It is handy for
+experimentation in conjunction with `mrf create` and `mrf derive`, as
+it takes care of supercomputer-specific VASP setup, creating standard
+files like `POTCAR` or `vdw_kernel.bindat`, backing up old failed VASP
+calculations, and avoiding erroneous submissions of already-converged
+or running calculations.
 
 All the CLI modules are built on the Python API, which extends Pymatgen
-classes. The two central API concepts are (1) a cached VASP directory
+classes. The central API concepts are (1) a cached VASP directory
 container, based on the `PMGDir` class from Pymatgen
 [@PymatgenPMGDir]; (2) a "derived" VASP input set, based on
 `VaspInputSet` from Pymatgen.
@@ -181,8 +180,7 @@ high-performance computing (HPC) file systems like Lustre
 [@chaimov_scaling_2016]. As an example, running `mrf status` on 2906
 VASP outputs takes 39 minutes of wall-clock time on uncached
 directories, but only 19 seconds after the directories are
-cached. After adding a single calculation, `mrf status` completes in
-25 seconds on the updated set of 2907 calculations.
+cached.
 
 The `MRFVaspDir` container uses Lightning Memory-Mapped Database
 (LMDB) [@Chu2011MDB] to store parsed representations of individual
@@ -193,23 +191,20 @@ frequency, which can be critical on supercomputers, especially on the
 login nodes. This design differs from Pymatgen's Borg module
 [@PymatgenBorg], which provides optional JSON serialization for a
 subset of the parsed data. MatRiFFlow's VASP directory container
-provides full access to all the data transparently, using an API
+provides full data access transparently, using an API
 directly compatible with `PMGDir` from Pymatgen.
 
 `MRFVaspDir` is also the basis of anomaly detection, augmenting
 Pymatgen's default VASP parsers with additional consistency
-verification. All the calculation anomalies are recorded, and
-additionally reported as Python warnings, so that Python API users
-automatically benefit from anomaly detection, as long as they use the
-MatRiFFlow Python API as a replacement for Pymatgen defaults, even
-without directly running the CLI tools.
+verification. Calculation anomalies are recorded, and additionally
+reported as Python warnings, so that Python API users benefit from
+anomaly detection, when they use the MatRiFFlow Python API instead of
+Pymatgen defaults, even without running the CLI tools.
 
 `MRFDerivedInputSet` extends Pymatgen's notion of a VASP input set
 with additional consistency validations of the VASP input parameters
-(e.g. abnormal k-point grid densities or energy cutoffs) and utilizes
-`MRFVaspDir` to quickly read and modify the existing VASP calculations
-while retaining the ability to capture anomalies. The same API is used
-to implement all the CLI commands.
+and utilizes `MRFVaspDir` to quickly read and modify existing VASP
+calculations while retaining the ability to capture anomalies.
 
 # Research impact statement
 
