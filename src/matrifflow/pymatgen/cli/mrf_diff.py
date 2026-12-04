@@ -171,6 +171,11 @@ def _read_structures(
     return structures
 
 
+def _structure_source_dir(structure: Structure) -> str:
+    """Return the source path recorded by the structure readers."""
+    return str(structure.properties['source_dir'])
+
+
 def _copy_structures_to(
         structures: list[Structure], directory: str) -> None:
     """Copy source directories of structures to a target directory.
@@ -179,7 +184,7 @@ def _copy_structures_to(
         structures: List of structures, each with a ``'source_dir'`` property.
         directory: Target directory to copy source directories into.
     """
-    source_dirs = [s.properties['source_dir'] for s in structures]
+    source_dirs = [_structure_source_dir(structure) for structure in structures]
     subdirs: list[str] = []
     print(f"Copying unique structures to '{directory}'...", end='', flush=True)
     for idx, source in enumerate(source_dirs):
@@ -223,11 +228,7 @@ def diff_structures(args: Namespace) -> None:
             return True
         return False
 
-    def _structure_name(struct: Structure) -> str:
-        """Get directory."""
-        return struct.properties['source_dir']
-
-    groups = groupby_cmp(structures, _structures_eq, _structure_name)
+    groups = groupby_cmp(structures, _structures_eq, _structure_source_dir)
 
     print(colored(
         "List of structures grouped by similarity",
