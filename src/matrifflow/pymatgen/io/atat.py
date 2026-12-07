@@ -53,10 +53,7 @@ def check_volume_distortion(
         bool: True if distortion is below threshold, False otherwise.
     """
     strain = structure_strain(str_before, str_after)
-    distortion = np.linalg.norm(strain)
-    if distortion < threshold:
-        return True
-    return False
+    return bool(np.linalg.norm(strain) < threshold)
 
 
 def check_sublattice_flip(
