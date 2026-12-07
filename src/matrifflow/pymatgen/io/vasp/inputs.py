@@ -30,7 +30,7 @@
 from __future__ import annotations
 
 import os
-from monty.serialization import loadfn
+from monty import serialization
 from pymatgen.io.vasp.inputs import Incar as pmgIncar
 from matrifflow.common import groupby_cmp
 
@@ -45,7 +45,7 @@ INCAR_GROUP_IGNORE_FIELDS = ['SYSTEM', 'NELM', 'NELMIN', 'ALGO', 'SYMPREC', 'NCO
 # We copy this over from pymatgen.io.vasp.sets because we need our own
 # MODULE_DIR
 def _load_yaml_config(fname: str):
-    config = loadfn(f"{MODULE_DIR}/{fname}.yaml")
+    config = serialization.loadfn(f"{MODULE_DIR}/{fname}.yaml")
     if "PARENT" in config:
         parent_config = _load_yaml_config(config["PARENT"])
         for k, v in parent_config.items():
