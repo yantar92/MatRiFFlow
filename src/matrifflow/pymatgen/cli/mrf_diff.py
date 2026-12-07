@@ -33,6 +33,7 @@ import os
 import shutil
 import warnings
 from argparse import Namespace
+from collections.abc import Mapping
 from xml.etree.ElementTree import ParseError
 
 from pymatgen.analysis.structure_matcher import StructureMatcher
