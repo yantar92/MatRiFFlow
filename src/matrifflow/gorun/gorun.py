@@ -174,7 +174,8 @@ def _build_parser(prog: str | None = None) -> argparse.ArgumentParser:
     shared.add_argument(
         "--config", type=str, default=None,
         help="Path to TOML config (default: $IMDGroup/dist/etc/gorun.toml, "
-             "falling back to ~/.config/gorun/gorun.toml).",
+             "falling back to ~/.config/gorun/gorun.toml). "
+             "Use include = [\"default\"] in the file to inherit the default config.",
     )
     shared.add_argument(
         "--keep", action="append", default=None,
