@@ -295,6 +295,18 @@ def _ignored_params_summary(groups: list[list[Incar]]) -> list[str]:
         for field, vals in seen.items()]
 
 
+def _format_incar_parameters(
+        values: Mapping[str, object],
+        common: Mapping[str, object] | None = None) -> str:
+    """Format parameters, omitting common and ignored tags for group output."""
+    return " ".join(
+        f"{key}:{value}" for key, value in values.items()
+        if common is None or (
+            key not in common
+            and key != "SYSTEM"
+            and key not in INCAR_GROUP_IGNORE_FIELDS))
+
+
 def print_incar_groups(
         common_incar: Incar,
         groups: list[list[Incar]],
@@ -313,8 +325,7 @@ def print_incar_groups(
     """
     if console is None:
         console = Console()
-    common_params = " ".join(
-        f"{key}:{val}" for key, val in common_incar.items())
+    common_params = _format_incar_parameters(common_incar)
     console.print(Text.assemble(
         ("Common parameters: ", "bold"), (common_params, "")))
     ignored_params = _ignored_params_summary(groups)
@@ -328,18 +339,7 @@ def print_incar_groups(
             shown = " ".join(names[:max_names]) + " ..."
         else:
             shown = " ".join(names)
-        diff_keys = [
-            key for key in group[0]
-            if key not in common_incar
-            and key != "SYSTEM"
-            and key not in INCAR_GROUP_IGNORE_FIELDS]
-        # diff_incar = Incar({key: group[0][key] for key in diff_keys})
-        if diff_keys:
-            diff_string = " ".join(f"{key}:{group[0][key]}" for key in diff_keys)
-            # console.print(Text(f"Group {idx + 1} params:", style="bold"))
-            # console.print(diff_incar.get_str(pretty=True))
-        else:
-            diff_string = ""
+        diff_string = _format_incar_parameters(group[0], common_incar)
         console.print(Text.assemble(
             (f"Group {idx + 1}: ", "bold"), (diff_string, "")))
         console.print(Text(shown, style=""))
