@@ -78,7 +78,7 @@ class MaskedEnergyForcesStressLoss(
 
     def forward(
         self,
-        ref,
+        ref: Batch,
         pred: dict[str, torch.Tensor],
         ddp: bool | None = None,
     ) -> torch.Tensor:
