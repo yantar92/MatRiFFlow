@@ -288,7 +288,7 @@ class MRFVaspInputSet(VaspInputSet):
         space_group =\
             SpacegroupAnalyzer(self.structure).get_space_group_number()
         if "mpid" in self.structure.properties:
-            mpid = self.structure.properties["mpid"] + '.'
+            mpid = f'{self.structure.properties["mpid"]}.'
         else:
             mpid = ''
 
