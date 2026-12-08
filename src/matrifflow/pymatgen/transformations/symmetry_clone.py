@@ -108,13 +108,12 @@ class SymmetryFillTransformation(AbstractTransformation):
             tmp_structure = clean_structure.copy()
             tmp_structure.apply_operation(op, fractional=True)
             for site in tmp_structure:
-                props = site.properties
-                props.update({'symop': op})
+                site.properties.update({'symop': op})
                 try:
                     filled_structure.append(
                         site.species, site.coords,
                         coords_are_cartesian=True,
-                        properties=props, validate_proximity=True)
+                        properties=site.properties, validate_proximity=True)
                 except ValueError:
                     # Too close, skip.
                     pass
@@ -151,11 +150,10 @@ def apply_operation_keep_lattice(
         site.to_unit_cell(in_place=True)
     # Make life easier for the callees.  Align sites
     # between clone and structure
-    props = result.properties  # preserve properties
-    result = get_matched_structure(structure, result)
-    result.properties = props
-    result.properties['symop'] = op
-    return result
+    matched = get_matched_structure(structure, result)
+    matched.properties = result.properties
+    matched.properties['symop'] = op
+    return matched
 
 
 # def _structure_distance_wrapper(args):
