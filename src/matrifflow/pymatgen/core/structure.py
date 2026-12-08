@@ -760,7 +760,7 @@ def structure_perturb(
             )
             for orig_site, new_site in zip(orig_structure, structure):
                 for coord_idx, move in enumerate(
-                        orig_site.properties['selective_dynamics']):
+                        map(bool, orig_site.properties['selective_dynamics'])):
                     if not move:
                         new_site.frac_coords[coord_idx] =\
                             orig_site.frac_coords[coord_idx]
