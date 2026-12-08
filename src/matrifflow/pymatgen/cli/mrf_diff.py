@@ -216,13 +216,12 @@ def diff_structures(args: Namespace) -> None:
         """Compare structures STR1 and STR2 for equality.
         Return True when they are equal.
         """
-        str1_energy = str1.properties.get('final_energy', None)
-        if str1_energy is not None:
+        if str1.properties.get('final_energy') is not None:
             # Err if energy is available in one structure, but not
             # another.
-            str2_energy = str2.properties['final_energy']
             if not math.isclose(
-                    str1_energy, str2_energy,
+                    str1.properties['final_energy'],
+                    str2.properties['final_energy'],
                     abs_tol=math.pow(10, -args.energy_tol)):
                 return False
         if matcher.fit(str1, str2):
