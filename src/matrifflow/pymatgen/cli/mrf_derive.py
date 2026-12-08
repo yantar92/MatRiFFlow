@@ -1606,8 +1606,9 @@ def derive(args: Namespace) -> int:
     if args.output_prefix is not None:
         output_dir_prefix = args.output_prefix
 
-    output_dir = args.output
-    if args.output == "":
+    requested_output: str | None = args.output
+    subdir: str | None = args.subdir
+    if requested_output == "":
         raise ValueError("--output cannot be empty")
 
     for inputset in inputsets:
@@ -1615,13 +1616,13 @@ def derive(args: Namespace) -> int:
             output_dir = output_dir_prefix + inputset.name
         else:
             output_dir = inputset.name
-        if args.output:
+        if requested_output:
             if len(inputsets) == 1:
-                output_dir = args.output
+                output_dir = requested_output
             else:
-                output_dir = os.path.join(args.output, output_dir)
-        if args.subdir:
-            output_dir = os.path.join(output_dir, args.subdir)
+                output_dir = os.path.join(requested_output, output_dir)
+        if subdir:
+            output_dir = os.path.join(output_dir, subdir)
         write_input = True
         if os.path.isdir(output_dir) and os.listdir(output_dir):
             if args.overwrite_output == "True":
