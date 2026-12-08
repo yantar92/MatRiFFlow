@@ -30,7 +30,14 @@ import logging
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast, get_args, get_origin
+
+import numpy as np
+from numpy.typing import DTypeLike, NDArray
+from typeguard import (
+    CollectionCheckStrategy, TypeCheckError, TypeCheckMemo, TypeCheckerCallable,
+    check_type, checker_lookup_functions,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -38,15 +45,64 @@ _T = TypeVar('_T')
 
 
 def require_type(value: object, expected_type: type[_T]) -> _T:
-    """Return VALUE narrowed to EXPECTED_TYPE.
+    """Return VALUE narrowed to EXPECTED_TYPE without copying it.
 
-    Assert the runtime type when assertions are enabled. Under Python's
-    optimization option (-O), return VALUE without checking its type.
-    EXPECTED_TYPE must be a class accepted by isinstance;
-    parameterized generics such as list[int] are not supported.
+    Typeguard checks nested containers, tuples, unions and mappings, with
+    every collection item checked. A registered NumPy checker also checks
+    array dtypes using numpy.issubdtype; array shapes are not checked and
+    concrete shape annotations are unsupported.
+
+    Type mismatches raise AssertionError. Under Python's optimization
+    option (-O), all checks are skipped. This helper expresses type
+    assumptions, not external input validation.
     """
-    assert isinstance(value, expected_type)
-    return value
+    if __debug__:
+        try:
+            check_type(value, expected_type,
+                       collection_check_strategy = CollectionCheckStrategy.ALL_ITEMS)
+        except TypeCheckError as error:
+            raise AssertionError(str(error)) from error
+    return cast(_T, value)
+
+
+def _numpy_checker_lookup(
+        origin_type: object,
+        args: tuple[Any, ...],
+        extras: tuple[Any, ...]) -> TypeCheckerCallable | None:
+    """Select the NumPy dtype checker for arrays and named NDArray aliases."""
+    if origin_type is np.ndarray or origin_type is NDArray:
+        return _check_numpy_array
+    return None
+
+
+def _check_numpy_array(
+        value: object,
+        origin_type: object,
+        args: tuple[Any, ...],
+        memo: TypeCheckMemo) -> None:
+    """Check array identity and dtype without scanning or converting elements."""
+    if not args:
+        scalar_type = Any
+    elif origin_type is NDArray and len(args) == 1:
+        scalar_type = args[0]
+    elif len(args) == 2 and (args[0] is Any or args[0] == tuple[Any, ...]):
+        dtype_args = get_args(args[1])
+        if get_origin(args[1]) is not np.dtype or len(dtype_args) != 1:
+            raise TypeError('Unsupported NumPy dtype annotation')
+        scalar_type = dtype_args[0]
+    else:
+        raise TypeError('Unsupported NumPy shape annotation; use Any or tuple[Any, ...]')
+
+    if not isinstance(value, np.ndarray):
+        raise TypeCheckError('is not a NumPy array')
+    array = cast(NDArray[Any], value)
+    if scalar_type is not Any and not np.issubdtype(
+            array.dtype, cast(DTypeLike, get_origin(scalar_type) or scalar_type)):
+        raise TypeCheckError(f'has dtype {array.dtype}, expected {scalar_type!r}')
+
+
+# Typeguard uses a process-wide registry for custom type checkers.
+checker_lookup_functions.insert(0, _numpy_checker_lookup)
 
 
 def short_path(path: str | Path) -> str:

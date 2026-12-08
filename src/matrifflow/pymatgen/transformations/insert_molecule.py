@@ -29,7 +29,7 @@
 
 import logging
 from collections.abc import Iterable, Sequence
-from typing import cast
+from typing import Any, cast
 from multiprocessing import Pool
 import numpy as np
 from pymatgen.transformations.transformation_abc import AbstractTransformation
@@ -38,7 +38,7 @@ from pymatgen.util.typing import SpeciesLike
 from pymatgen.core.periodic_table import get_el_sp
 from pymatgen.symmetry.analyzer import PointGroupAnalyzer
 from pymatgen.analysis.structure_matcher import StructureMatcher
-from matrifflow.common import open_progress_bar
+from matrifflow.common import open_progress_bar, require_type
 from matrifflow.pymatgen.core.structure import reduce_supercell
 
 __author__ = "Ihor Radchenko <yantar92@posteo.net>"
@@ -265,32 +265,32 @@ class InsertMoleculeTransformation(AbstractTransformation):
         if cutoff is None:
             cutoff = self._get_largest_radius(structure)
         atom = structure[site_index]
+        atom_radius = atom.specie.atomic_radius
+        assert atom_radius is not None
         # Finding neighbors is extremely fast, faster than direct
         # distance calculation.
         # get_points_in_sphere returns four arrays when zip_results=False.
         # FIXME: report the incorrect tuple annotation upstream to pymatgen.
-        neighbors = structure.lattice.get_points_in_sphere(
-            frac_points=structure.frac_coords,
-            center=atom.coords,  # Cartesian
-            r=cutoff + cast(FloatWithUnit, atom.specie.atomic_radius),
-            zip_results=False)
-        assert isinstance(neighbors, tuple) and len(neighbors) == 4
-        distances = neighbors[1]
-        neighbor_indices = neighbors[2]
-        assert isinstance(distances, np.ndarray)
-        assert isinstance(neighbor_indices, np.ndarray)
-        for nidx, distance in zip(neighbor_indices, distances):
+        _, distances, indices, _ = require_type(
+            structure.lattice.get_points_in_sphere(
+                    frac_points=structure.frac_coords,
+                    center=atom.coords,  # Cartesian
+                    r=cutoff + atom_radius,
+                    zip_results=False),
+            # Pymatgen uses float64 for the indices of an empty result.
+            tuple[Any, np.ndarray[tuple[Any, ...], np.dtype[np.float64]],
+                  np.ndarray[tuple[Any, ...], np.dtype[np.integer[Any]]]
+                  | np.ndarray[tuple[Any, ...], np.dtype[np.float64]], Any])
+        for nidx, distance in zip(indices, distances):
             # Skip the site itself.  Compare indices rather than value
             # equality: two distinct atoms may share coordinates and
             # species, and value equality would wrongly skip the other
             # one too.
             if nidx == site_index:
                 continue
-            max_distance =\
-                self.proximity_threshold * (
-                    structure[nidx].specie.atomic_radius
-                    + atom.specie.atomic_radius
-                )
+            neighbor_radius = structure[int(nidx)].specie.atomic_radius
+            assert neighbor_radius is not None
+            max_distance = self.proximity_threshold * (neighbor_radius + atom_radius)
             if distance < max_distance:
                 return False
         return True

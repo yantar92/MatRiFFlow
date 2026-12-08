@@ -40,10 +40,12 @@ from monty.io import zopen
 from pymatgen.core import PeriodicSite, Structure
 from pymatgen.core.structure import FileFormats
 from pymatgen.analysis.structure_matcher import StructureMatcher
-from pymatgen.util.coord import pbc_shortest_vectors
+from pymatgen.util import coord
 from pymatgen.util.typing import PathLike
 from typing import Literal, cast
 from typing_extensions import Self
+
+from matrifflow.common import require_type
 
 logger = logging.getLogger(__name__)
 
@@ -331,14 +333,14 @@ def structure_diff(
 
     vectors: list[np.ndarray] = []
     # Returns cartesian!
-    diff_matrix = pbc_shortest_vectors(
+    diff_matrix = require_type(coord.pbc_shortest_vectors(
         str1.lattice, str1.frac_coords, str2.frac_coords,
         # Only compute diagonal elements (1-to-1 matching)
         mask=~np.eye(len(str1), dtype=bool),
-        return_d2=False)
-    diff = [diff_matrix[idx][idx] for idx in range(len(str1))]
+        return_d2=False), np.ndarray[tuple[Any, ...], np.dtype[np.float64]])
 
-    for v in diff:
+    for idx in range(len(str1)):
+        v: np.ndarray[tuple[Any, ...], np.dtype[np.float64]] = diff_matrix[idx, idx]
         if np.linalg.norm(v) > tol:
             vectors.append(v)
         else:
@@ -393,12 +395,12 @@ def structure_distance(
         str2 = structure2
 
     # Returns cartesian!
-    _, dist2_matrix = pbc_shortest_vectors(
+    dist2_matrix = require_type(coord.pbc_shortest_vectors(
         str1.lattice,
         str1.frac_coords, str2.frac_coords,
         # Only compute diagonal elements (1-to-1 matching)
         mask=~np.eye(len(str1), dtype=bool),
-        return_d2=True)
+        return_d2=True)[1], np.ndarray[tuple[Any, ...], np.dtype[np.float64]])
 
     displaced_sites = 0
     tot_distance_square: int | np.float64 = 0
@@ -406,7 +408,7 @@ def structure_distance(
     if max_dist is not None:
         max_dist_square = max_dist * max_dist
     for idx, _ in enumerate(str1):
-        distance_square = dist2_matrix[idx][idx]
+        distance_square: np.float64 = dist2_matrix[idx, idx]
         if np.sqrt(distance_square) > tol:
             displaced_sites += 1
             tot_distance_square += distance_square

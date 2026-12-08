@@ -47,6 +47,7 @@ import numpy as np
 from pymatgen.core import Element, Composition
 from pymatgen.io.ase import AseAtomsAdaptor, Atoms
 from pymatgen.entries.computed_entries import (
+    ComputedEntry,
     ComputedStructureEntry,
     GibbsComputedStructureEntry,
 )
@@ -61,7 +62,6 @@ from matrifflow.pymatgen.io.vasp.sets import write_selective_dynamics_summary_ma
 import matrifflow.pymatgen.io.atat as MRFatat
 
 logger = logging.getLogger(__name__)
-
 
 def add_args(parser: argparse.ArgumentParser) -> None:
     """Register subcommand arguments.
@@ -1087,13 +1087,23 @@ def _hull_plot_custom_phase_diagram(
     energy_mult = 1000
 
     plotter = PDPlotter(phd, show_unstable=show_unstable)
-    lines, stable_entries, unstable_entries = plotter.pd_plot_data
+    # Binary plot data uses x/y line lists and (concentration, energy) nodes
+    # pointing to the computed entries in the phase diagram.
+    assert phd.dim == 2
+    all_entries = require_type(phd.all_entries, list[ComputedEntry])
+    lines, stable_entries, unstable_entries = cast(
+        tuple[
+            list[list[list[float]]],
+            dict[tuple[float, float], ComputedEntry],
+            dict[ComputedEntry, tuple[float, float]],
+        ],
+        plotter.pd_plot_data)
 
     # Save all entries to formation_en.txt
     data_file = 'formation_en.txt'
     gs_data_file = 'formation_en_gs.txt'
     min_data_file = 'formation_en_min.txt'
-    data = [{
+    data: list[dict[str, str | float | None]] = [{
         'ID': str(entry.data.get("ID")),
         'Energy': entry.energy_per_atom,
         'Concentration': coords[0],
@@ -1109,7 +1119,7 @@ def _hull_plot_custom_phase_diagram(
         and e_above < show_unstable
         and (e_separation := phd.get_phase_separation_energy(entry)) is not None
     ]
-    stable_data = [{
+    stable_data: list[dict[str, str | float | None]] = [{
         'ID': str(entry.data.get("ID")),
         'Energy': entry.energy_per_atom,
         'Concentration': coords[0],
@@ -1134,10 +1144,10 @@ def _hull_plot_custom_phase_diagram(
         df = pd.DataFrame(stable_data)
         df.to_csv(gs_data_file, index=False, sep=' ')
     print(f"GS energies saved to {gs_data_file}")
-    if phd.all_entries:
+    if all_entries:
         min_entries = []
         for _, group_iter in itertools.groupby(
-                phd.all_entries,
+                all_entries,
                 key=lambda e: e.composition.reduced_composition):
             group = list(group_iter)
             entry = min(group, key=lambda e: e.energy_per_atom)
@@ -1489,13 +1499,15 @@ def hull(args: Namespace) -> int:
                 # the emc2 table maps a finite host concentration only.
                 continue
             c = 2 * atomic_fraction / (1 - atomic_fraction)
-            closest_idx = (df['c'] - c).abs().idxmin()
-            if np.abs(df.loc[closest_idx]['c'] - c) > 0.02:
-                print(f'Warning: assigning entropy for concentration diff: '
-                      f'{np.abs(df.loc[closest_idx]["c"] - c)}')
-            ts = df.loc[closest_idx]['E'] - df.loc[closest_idx]['F']
-            entry.correction = -ts / (df.loc[closest_idx]['c'] + 2) * \
-                entry.composition.num_atoms
+            concentration_diff = require_type((df['c'] - c).abs(), pd.Series)
+            closest_idx = concentration_diff.idxmin()
+            closest_row = require_type(df.loc[closest_idx], pd.Series)
+            closest_concentration = np.float64(closest_row.at['c'])
+            diff = np.abs(closest_concentration - c)
+            if diff > 0.02:
+                print(f'Warning: assigning entropy for concentration diff: {diff}')
+            ts = np.float64(closest_row.at['E'] - closest_row.at['F'])
+            entry.correction = -ts / (closest_concentration + 2) * entry.composition.num_atoms
 
     if np.isclose(temperature, 0) or not args.entropy_vibrational:
         phd = PhaseDiagram(
@@ -1741,10 +1753,13 @@ def voltage(args: Namespace) -> int:
     # Extract voltage profile data
     xaxis: str = args.xaxis
     plotter = VoltageProfilePlotter(xaxis=xaxis)
-    x, voltage = plotter.get_plot_data(electrode, term_zero=False)
+    x, voltage = require_type(
+        plotter.get_plot_data(electrode, term_zero=False),
+        tuple[list[int | float], list[int | float]])
     capacity: list[float] = []
     cap_acc = 0
-    sub_electrodes = electrode.get_sub_electrodes(adjacent_only=True)
+    sub_electrodes = require_type(
+        electrode.get_sub_electrodes(adjacent_only=True), list[InsertionElectrode])
     normalization_mass = sub_electrodes[0].voltage_pairs[0].mass_charge
     for sub_electrode in sub_electrodes:
         capacity.append(cap_acc)

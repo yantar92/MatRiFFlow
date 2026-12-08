@@ -75,12 +75,12 @@ from pathlib import Path
 from typing import Any, cast
 
 import pandas as pd
+from ase import Atoms, io as ase_io
 from ase.calculators.singlepoint import SinglePointCalculator
-from ase.io import read, write
-from ase import Atoms
-from sklearn.model_selection import train_test_split
+from sklearn import model_selection
 from termcolor import colored
 
+from matrifflow.common import require_type
 from matrifflow.gorun.adapters.gpu import GpuAdapter, _wrap_command
 from matrifflow.gorun.core.files import maybe_regenerate
 from matrifflow.gorun.core.incar import (
@@ -104,7 +104,7 @@ def _read_structures(filepath: str) -> list[Atoms]:
         df = pd.read_pickle(filepath)
         return list(df.structure)
     if suffix == ".xyz":
-        data = read(filepath, index=":")
+        data = ase_io.read(filepath, index=":")
         if isinstance(data, Atoms):
             return [data]
         else:
@@ -631,14 +631,10 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
             val = self._read_and_clean(self.val_data_path)
         elif self.data_path:
             structures = self._read_and_clean(self.data_path)
-            train: list[Atoms]
-            val: list[Atoms]
-            train, val = cast(
-                tuple[list[Atoms], list[Atoms]],
-                train_test_split(
-                    structures, test_size=self.split_ratio,
-                    random_state=self.seed,
-            ))
+            train, val = require_type(
+                model_selection.train_test_split(
+                    structures, test_size=self.split_ratio, random_state=self.seed),
+                list[list[Atoms]])
         else:
             print(
                 "No data source specified "
@@ -653,8 +649,8 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
 
         train_xyz = path / "train.xyz"
         val_xyz = path / "val.xyz"
-        write(str(train_xyz), train, format="extxyz")
-        write(str(val_xyz), val, format="extxyz")
+        ase_io.write(str(train_xyz), train, format="extxyz")
+        ase_io.write(str(val_xyz), val, format="extxyz")
         print(f"  train: {len(train)} structures → {train_xyz}")
         print(f"  val:   {len(val)} structures → {val_xyz}")
 
