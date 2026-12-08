@@ -114,7 +114,8 @@ def write_selective_dynamics_summary_maybe(structure: Structure, fname: str | Pa
     structure = structure.copy()
     for site in structure:
         site.label = None
-        sd = site.properties.get('selective_dynamics', None)
+        assert isinstance(site.properties, dict)
+        sd = cast(Sequence[bool] | None, site.properties.get('selective_dynamics'))
         if sd is not None and np.array_equal(sd, [False, False, False]):
             has_fixed = True
             site.species = Species('Fe')  # fixed
