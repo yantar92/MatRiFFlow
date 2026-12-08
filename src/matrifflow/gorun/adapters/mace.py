@@ -127,16 +127,13 @@ def _strip_constraints(structures: list[Atoms]) -> int:
     for atoms in structures:
         if len(atoms.constraints) == 0:
             continue
-        forces_raw = atoms.get_forces(apply_constraint=False)
-        energy_raw = atoms.get_potential_energy()
-        stress_raw = atoms.get_stress(apply_constraint=False)
+        results: dict[str, object] = {
+            "forces": atoms.get_forces(apply_constraint=False),
+            "energy": atoms.get_potential_energy(),
+            "stress": atoms.get_stress(apply_constraint=False),
+        }
         del atoms.constraints
-        atoms.calc = SinglePointCalculator(
-            atoms,
-            energy=energy_raw,
-            forces=forces_raw,
-            stress=stress_raw,
-        )
+        atoms.calc = SinglePointCalculator(atoms, **results)
         count += 1
     return count
 
