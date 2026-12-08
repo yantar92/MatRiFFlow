@@ -373,7 +373,7 @@ def _atat_read_extra(
     else:
         raise IOError(f"0 and 1 reference energies are not available in {path}")
     for concentration, index in alive_it(
-            list(zip(fit['concentration'], fit['index'])),
+            list(zip(map(float, fit['concentration']), map(int, fit['index']))),
             title=f'Reading extra energies from {path}',
             total=len(fit)):
         energy_file = Path(path) / str(index) / 'energy'
@@ -565,8 +565,10 @@ def _atat_plot_calculated_energies(
             concentrations = []
             energies = []
             for index, concentration, energy in zip(
-                    df['index'], df['concentration'], df['energy']):
-                orig_energy = fit.loc[fit['index'] == index, 'energy'].iloc[0]
+                    map(int, df['index']),
+                    map(float, df['concentration']),
+                    map(float, df['energy'])):
+                orig_energy = float(fit.loc[fit['index'] == index, 'energy'].iloc[0])
                 if np.isclose(energy, orig_energy, atol=df.threshold):
                     continue
                 concentrations.append(concentration)
@@ -579,7 +581,7 @@ def _atat_plot_calculated_energies(
         'o-', fillstyle='none', color='black',
         label='calculated gs')
     error_groups: dict[str, list[tuple[float, float]]] = {}
-    for idx in erred['index']:
+    for idx in map(int, erred['index']):
         error_dir = Path(f"{idx}")
         for err_file in error_dir.glob("error_*"):
             error_groups.setdefault(err_file.name, []).append(
@@ -685,12 +687,12 @@ def _atat_1(
     else:
         # Find nearest ground state structures to boundaries
         a, b = conc_range
-        gs_near_a = gs.iloc[(gs['concentration'] - a).abs().argsort()[:1]]
-        gs_near_b = gs.iloc[(gs['concentration'] - b).abs().argsort()[:1]]
-        e0_index = int(gs_near_a.iloc[0]['index'])
-        e0 = fit.loc[fit['index'] == e0_index, 'energy'].values[0]
-        e1_index = int(gs_near_b.iloc[0]['index'])
-        e1 = fit.loc[fit['index'] == e1_index, 'energy'].values[0]
+        e0_index = int(gs.iloc[(gs['concentration'] - a).abs().argsort()[:1]]
+                       .iloc[0]['index'])
+        e0 = float(fit.loc[fit['index'] == e0_index, 'energy'].values[0])
+        e1_index = int(gs.iloc[(gs['concentration'] - b).abs().argsort()[:1]]
+                       .iloc[0]['index'])
+        e1 = float(fit.loc[fit['index'] == e1_index, 'energy'].values[0])
 
     extra = []
     if extra_dirs is not None:
@@ -710,8 +712,8 @@ def _atat_1(
                     continue
                 try:
                     if hasattr(data, 'name'):
-                        e0_here = data.loc[data['index'] == e0_index, 'energy'].values[0]
-                        e1_here = data.loc[data['index'] == e1_index, 'energy'].values[0]
+                        e0_here = float(data.loc[data['index'] == e0_index, 'energy'].values[0])
+                        e1_here = float(data.loc[data['index'] == e1_index, 'energy'].values[0])
                     else:
                         e0_here = e0
                         e1_here = e1
@@ -740,8 +742,7 @@ def _atat_1(
               + colored("ATAT ", "magenta")
               + f"Saved extra energy points to {filename}")
 
-    for idx in alive_it(fit['index'],
-                        title="Getting sublattice deviations"):
+    for idx in map(int, alive_it(fit['index'], title="Getting sublattice deviations")):
         vaspdir = MRFVaspDir(f"{idx}/ATAT")
         sublattice = Structure.from_file(f"{idx}/str.out")
         if not vaspdir.converged:
