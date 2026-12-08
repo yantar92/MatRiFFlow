@@ -185,7 +185,7 @@ class Vasprun(pmgVasprun):
                         constrained_force += force[j]**2
                 force_mag = np.sqrt(constrained_force) if constrained_force > 0 else 0
             else:
-                force_mag = np.linalg.norm(force)
+                force_mag = float(np.linalg.norm(force))
 
             max_force = max(max_force, force_mag)
 
