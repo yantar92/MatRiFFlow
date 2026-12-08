@@ -33,6 +33,7 @@ import shutil
 import re
 import warnings
 from pathlib import Path
+from typing import cast
 from pymatgen.io.vasp.inputs import Incar, Poscar, Potcar
 from matrifflow.pymatgen.io.vasp.sets import (
     POTCAR_FUNCTIONAL_DEFAULT,
@@ -226,8 +227,8 @@ def potcar_symbols_map(path: str | Path = '.') -> dict[str, str]:
             "INCAR.toml [POTCAR] section must be a table, "
             f"got {type(potcar).__name__}"
         )
-    for element, symbol in potcar.items():
-        element = str(element)
+    potcar_entries = cast(dict[str, object], potcar)
+    for element, symbol in potcar_entries.items():
         if not isinstance(symbol, str):
             raise ValueError(
                 f"INCAR.toml [POTCAR] value for {element} must be a string, "
