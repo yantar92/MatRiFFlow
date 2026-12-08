@@ -739,7 +739,7 @@ class Outcar(VasplogMixin, pmgOutcar):
             missing or cannot be parsed.
         """
         try:
-            forces = self.read_table_pattern(
+            table = cast(list[list[float]], self.read_table_pattern(
                 header_pattern=r"POSITION\s+TOTAL-FORCE \(eV/Angst\)\s+-+",
                 row_pattern=(
                     r"[-+]?\d+\.\d+\s+[-+]?\d+\.\d+\s+[-+]?\d+\.\d+\s+"
@@ -748,12 +748,10 @@ class Outcar(VasplogMixin, pmgOutcar):
                 footer_pattern=r"-+",
                 postprocess=float,
                 last_one_only=True,
-            )
+            ))
+            return np.array(table) if table else None
         except (IndexError, OSError, ValueError):
             return None
-        if not forces:
-            return None
-        return np.array(forces)
 
     def _in_memory_lines(self) -> list[str] | None:
         """Return pymatgen's cached OUTCAR lines, if available."""
