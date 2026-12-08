@@ -29,17 +29,13 @@
 
 import logging
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from multiprocessing import Pool
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, TypedDict, cast
 import numpy as np
 import networkx as nx
 from networkx import MultiDiGraph
-from networkx.algorithms.cycles import (
-    # `_johnson_cycle_search` is a private symbol, so Pyright cannot see it;
-    # the public `nx.simple_cycles` alternative is far slower.
-    _johnson_cycle_search as johnson_cycle_search,  # pyright: ignore[reportAttributeAccessIssue]
-)
+from networkx.algorithms import cycles
 from pymatgen.core import Structure, PeriodicSite
 from matrifflow.common import open_progress_bar
 from matrifflow.pymatgen.core.structure import\
@@ -56,11 +52,22 @@ class get_neb_pairs_warning(UserWarning):
     """Warning emitted during NEB pair generation."""
 
 
+class _DiffusionEdge(TypedDict):
+    distance: float
+    vector: np.ndarray
+    energy_barrier: float
+
+
 # NetworkX exposes generic graph types only in its type stubs.
 if TYPE_CHECKING:
-    _NEBGraphBase = MultiDiGraph[int]
+    _NEBGraphBase = MultiDiGraph[int, dict[str, object], _DiffusionEdge]
 else:
     _NEBGraphBase = MultiDiGraph
+
+# Unlike simple_cycles, this search starts at a specified vertex.
+_johnson_cycle_search: Callable[[_NEBGraphBase, list[int]], Iterator[list[int]]] = \
+    getattr(cycles, '_johnson_cycle_search')
+
 
 
 class NEB_Graph(_NEBGraphBase):
@@ -166,8 +173,8 @@ class NEB_Graph(_NEBGraphBase):
             return distance
 
         distance = get_distance(vector)
-        from_energy = self.structures[from_idx].properties['final_energy']
-        to_energy = self.structures[to_idx].properties['final_energy']
+        from_energy = cast(float, self.structures[from_idx].properties['final_energy'])
+        to_energy = cast(float, self.structures[to_idx].properties['final_energy'])
         energy_barrier = to_energy - from_energy
         self.add_edge(
             from_idx, to_idx,
@@ -297,9 +304,9 @@ class NEB_Graph(_NEBGraphBase):
                     return False
                 return True
 
-            for _, to, vec in self.edges(cycle[0], data='vector'):
+            for _, to, data in self.edges(cycle[0], data=True):
                 if to == cycle[1] and _check_cycle(
-                        cycle[1:], acc + vec, full_cycle):
+                        cycle[1:], acc + data['vector'], full_cycle):
                     return True
 
             return False
@@ -324,7 +331,10 @@ class NEB_Graph(_NEBGraphBase):
                 _debug_found(cycle, cached=True)
                 return True
 
-        components = nx.strongly_connected_components(self)
+        # The stub fixes the edge-data parameter to dict[str, Any],
+        # but this traversal needs only adjacency in a directed graph.
+        assert self.is_directed()
+        components = nx.strongly_connected_components(cast("nx.DiGraph[int]", self))
         subgraph = None
         for c in components:
             if start_idx in c:
@@ -335,7 +345,7 @@ class NEB_Graph(_NEBGraphBase):
 
         n_skipped = 0
         max_skipped = int(1E6)
-        for cycle in johnson_cycle_search(subgraph, [start_idx]):
+        for cycle in _johnson_cycle_search(subgraph, [start_idx]):
             if start_idx not in cycle:
                 continue
             cycle = cycle + [cycle[0]]
@@ -414,9 +424,9 @@ class NEB_Graph(_NEBGraphBase):
                     if not visited[from_idx]:
                         visited[from_idx] = True
                     distances = [
-                        (dist, to_idx)
-                        for _, to_idx, dist
-                        in self.edges(from_idx, data='distance')
+                        (data['distance'], to_idx)
+                        for _, to_idx, data
+                        in self.edges(from_idx, data=True)
                         if not visited[to_idx]]
                     for distance, to_idx in sorted(distances):
                         if not visited[to_idx] and not distance > dist_cutoff\
@@ -428,7 +438,7 @@ class NEB_Graph(_NEBGraphBase):
                             queue.append(to_idx)
             visited[start_idx] = True
             all_distances_sorted = np.unique(
-                [dist for _, _, dist in self.edges(data='distance')])
+                [data['distance'] for _, _, data in self.edges(data=True)])
             prev_d = all_distances_sorted[0]
             tmp = [prev_d]
             # Avoid iterating over distances that are very close.
@@ -646,10 +656,9 @@ def get_neb_pairs(
     energies: list[float] = []
     assert neb_graph.structures is not None
     for idx, struct in enumerate(neb_graph.structures):
-        energy = struct.properties.get('final_energy')
+        energy = cast(float | None, struct.properties.get('final_energy'))
         if energy is None:
-            origin_path = struct.properties.get('origin_path')
-            raise ValueError(f"Energy data is missing for {origin_path}")
+            raise ValueError(f"Energy data is missing for {struct.properties.get('origin_path')}")
         logger.info("Energy %d: %f", idx, energy)
         energies.append(energy)
     # Only take the lowest-energy structure
@@ -658,8 +667,8 @@ def get_neb_pairs(
     energy_threshold = sorted(np.unique(energies))[0] + 1E-9
     logger.info("Energy theshold: %f", energy_threshold)
     low_en_idxs = [
-        idx for idx, s in enumerate(neb_graph.structures)
-        if not s.properties['final_energy'] > energy_threshold]
+        idx for idx, energy in enumerate(energies)
+        if not energy > energy_threshold]
     logger.info(
         "Diffusion graph connectivity will be limited"
         " to lowest-energy configurations: %s",
@@ -679,9 +688,8 @@ def get_neb_pairs(
     n_edges = 0
     # Cast to list because MultiDiGraph.edges cannot handle
     # changing edges on the fly.
-    for from_idx, to_idx, key, edge_len in\
-            list(neb_graph.edges(data='distance', keys=True)):
-        if not edge_len < cutoff:
+    for from_idx, to_idx, key, data in list(neb_graph.edges(data=True, keys=True)):
+        if not data['distance'] < cutoff:
             neb_graph.remove_edge(from_idx, to_idx, key)
         else:
             n_edges += 1
@@ -733,13 +741,13 @@ def get_neb_pairs(
     # starting from the longest, while keeping graph connectivity.
     if remove_compound:
         logger.info("Removing compound paths")
-        edges = [(distance, from_idx, to_idx, key)
-                 for from_idx, to_idx, key, distance
-                 in neb_graph.edges(keys=True, data='distance')]
-        n_edges = len(edges)
+        compound_edges = [(data['distance'], from_idx, to_idx, key)
+                          for from_idx, to_idx, key, data
+                          in neb_graph.edges(keys=True, data=True)]
+        n_edges = len(compound_edges)
         with open_progress_bar(
                 n_edges, title='Removing compound paths') as progress_bar:
-            for edge_len, from_idx, to_idx, key in sorted(edges, reverse=True):
+            for edge_len, from_idx, to_idx, key in sorted(compound_edges, reverse=True):
                 data = neb_graph.edges[from_idx, to_idx, key]
                 neb_graph.remove_edge(from_idx, to_idx, key)
                 if _connected_and_infinite():
@@ -779,12 +787,11 @@ def get_neb_pairs(
     unique_edges: list[tuple[float, int, int, int]] = []
     merged_pairs: list[Structure] = []
     _known_dists: list[float] = []
-    edges = []
+    edges: list[tuple[int, int, int]] = []
     dists: list[float] = []
-    for from_idx, to_idx, key, dist in\
-            neb_graph.edges(data='distance', keys=True):
+    for from_idx, to_idx, key, data in neb_graph.edges(data=True, keys=True):
         edges.append((from_idx, to_idx, key))
-        dists.append(dist)
+        dists.append(data['distance'])
     n_edges = len(edges)
     with open_progress_bar(
             n_edges,
