@@ -32,7 +32,7 @@ import os
 from pathlib import Path
 import multiprocessing
 from collections import Counter
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from multiprocessing import Pool
 from typing import Any
 import numpy as np
@@ -645,16 +645,17 @@ def structure_matches(
     _known_structs: list[Structure] = [
         known for known in known_structs if known is not None]
 
-    def _warn(duplicate_of: Structure) -> None:
-        if warn:
-            origin_path = struct.properties.get('origin_path')
-            origin_path_2 = duplicate_of.properties.get('origin_path')
-            warnings.warn(
-                "Duplicate structures found"
-                + f" ({origin_path} and {origin_path_2})"
-                if origin_path and origin_path_2 else "",
-                StructureDuplicateWarning
-            )
+    def _warn(
+            properties: Mapping[str, object],
+            duplicate_properties: Mapping[str, object]) -> None:
+        origin_path = properties.get('origin_path')
+        duplicate_path = duplicate_properties.get('origin_path')
+        warnings.warn(
+            "Duplicate structures found"
+            + f" ({origin_path} and {duplicate_path})"
+            if origin_path and duplicate_path else "",
+            StructureDuplicateWarning
+        )
 
     if multithread is not False:
         global _GLOBAL_WORKER
@@ -672,12 +673,14 @@ def structure_matches(
             tasks = [(struct, known) for known in _known_structs]
             for idx, is_match in enumerate(pool.imap(_worker_wrapper, tasks)):
                 if is_match:
-                    _warn(_known_structs[idx])
+                    if warn:
+                        _warn(struct.properties, _known_structs[idx].properties)
                     return True
     else:
         for known in _known_structs:
             if cmp_fun(struct, known):
-                _warn(known)
+                if warn:
+                    _warn(struct.properties, known.properties)
                 return True
     return False
 
