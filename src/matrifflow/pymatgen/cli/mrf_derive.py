@@ -32,6 +32,7 @@ import warnings
 import argparse
 import dataclasses
 from argparse import Namespace
+from collections.abc import Iterable
 import logging
 from multiprocessing import Pool
 from pathlib import Path
@@ -656,9 +657,10 @@ def fix(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
         inherit_prev_incarpy=args.inherit_prev_incarpy)
 
     try:
-        constraints = ast.literal_eval(args.constraints)
-        if not isinstance(constraints, dict):
+        parsed: object = ast.literal_eval(args.constraints)
+        if not isinstance(parsed, dict):
             raise ValueError("Constraints must be a dictionary")
+        constraints = cast(dict[object, object], parsed)
     except (ValueError, SyntaxError) as e:
         raise ValueError(f"Could not parse constraints: {args.constraints}") from e
 
@@ -666,7 +668,9 @@ def fix(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
     cleaned_constraints: dict[object, list[bool]] = {}
     for sp, constr in constraints.items():
         try:
-            cleaned_constraints[sp] = [bool(x) for x in constr]
+            if not isinstance(constr, Iterable):
+                raise TypeError
+            cleaned_constraints[sp] = [bool(x) for x in cast(Iterable[object], constr)]
             if len(cleaned_constraints[sp]) != 3:
                 raise ValueError
         except (ValueError, TypeError):
