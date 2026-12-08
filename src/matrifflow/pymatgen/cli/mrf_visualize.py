@@ -706,6 +706,20 @@ def _atat_1(
         logger.debug(
             'Re-scaling energies for concentration range %s',
             conc_range)
+
+        def rescale_energy(
+                row: pd.Series, *, field: str,
+                e0_here: float, e1_here: float) -> float:
+            """Subtract the interpolated reference energy, preserving missing energies."""
+            energy = cast(float, row[field])
+            if np.isnan(energy):
+                return energy
+            concentration = cast(float, row['concentration'])
+            return energy - (
+                e0_here + (concentration - conc_range[0])
+                * (e1_here - e0_here) / (conc_range[1] - conc_range[0])
+            )
+
         for data in [predstr, fit, gs] + extra:
             for field in ['energy', 'predicted energy', 'fitted energy']:
                 if field not in data:
@@ -724,12 +738,7 @@ def _atat_1(
                     e0_here = e0
                     e1_here = e1
                 data[field] = data.apply(
-                    lambda row: row[field] - (
-                        e0_here + (row['concentration'] - conc_range[0])
-                        * (e1_here - e0_here) / (conc_range[1] - conc_range[0])
-                    ) if not np.isnan(row[field]) else row[field],
-                    axis=1
-                )
+                    rescale_energy, axis=1, field=field, e0_here=e0_here, e1_here=e1_here)
 
     for df in extra:
         df.threshold = extra_dirs_threshold
