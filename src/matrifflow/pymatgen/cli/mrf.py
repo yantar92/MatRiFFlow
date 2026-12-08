@@ -36,9 +36,15 @@ import warnings
 from argparse import Namespace
 from typing import TextIO
 from termcolor import colored
-from matrifflow.common import configure_progress_output, suppress_spglib_warnings
+from matrifflow.common import (
+    configure_progress_output, package_version, suppress_spglib_warnings,
+)
 
 logger = logging.getLogger(__name__)
+
+
+# Shown by ``--version`` on the top-level parser and every subcommand.
+_VERSION = f"MatRiFFlow {package_version()}"
 
 
 # Subcommand registry: name -> module, one-line help, and long description.
@@ -222,6 +228,8 @@ def main() -> int:
         "-v", "--verbosity", action="count",
         help="log verbosity as -v or -vv (default: no logging)",
         default=0)
+    parser.add_argument(
+        "--version", action="version", version=_VERSION)
 
     subparsers = parser.add_subparsers(required=True, dest="command")
 
@@ -237,6 +245,8 @@ def main() -> int:
             help=spec["help"],
             description=spec["description"],
             add_help=False)
+        subparser_by_name[name].add_argument(
+            "--version", action="version", version=_VERSION)
 
     # Resolve the requested subcommand without importing any subcommand
     # module.  All subcommand-specific flags are unknown on this pass and

@@ -52,7 +52,7 @@ from typing import TextIO
 
 from termcolor import colored
 
-from matrifflow.common import configure_progress_output
+from matrifflow.common import configure_progress_output, package_version
 from matrifflow.gorun.core.pipeline import dispatch_run, keep_job_logs
 from matrifflow.gorun.sbatch import parse_time_limit, read_example_config
 from matrifflow.gorun.adapters.vasp import VaspAdapter
@@ -60,6 +60,10 @@ from matrifflow.gorun.adapters.mace import MaceMultiheadFinetuneAdapter
 from matrifflow.gorun.adapters.gpu import GpuAdapter
 from matrifflow.gorun.adapters.maps_adapter import MapsAdapter
 from matrifflow.gorun.adapters.atat_local import AtatLocalAdapter
+
+
+# Shown by ``--version`` on the top-level parser and every subcommand.
+_VERSION = f"MatRiFFlow {package_version()}"
 
 
 # ---------------------------------------------------------------------------
@@ -128,6 +132,8 @@ def _build_parser(prog: str | None = None) -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="software")
 
     parser.add_argument(
+        "--version", action="version", version=_VERSION)
+    parser.add_argument(
         "--example-config",
         nargs="?",
         const="-",
@@ -138,6 +144,8 @@ def _build_parser(prog: str | None = None) -> argparse.ArgumentParser:
 
     ## shared flags (parent parser reused by all subcommands)
     shared = argparse.ArgumentParser(add_help=False)
+    shared.add_argument(
+        "--version", action="version", version=_VERSION)
     shared.add_argument(
         "--debug", action="store_true",
         help="Print the full traceback instead of a one-line error message.",
@@ -449,9 +457,10 @@ def _parse_args(
     # If the first argument is a known subcommand, parse normally.
     if argv and _is_subcommand(argv[0]):
         args = parser.parse_args(argv)
-    # If --help/-h is present without a subcommand, show top-level help
-    # (avoids the backward-compat fallback that would show vasp help).
-    elif "--help" in argv or "-h" in argv:
+    # If --help/-h or --version is present without a subcommand, handle it
+    # on the top-level parser (avoids the backward-compat fallback that
+    # would otherwise report the vasp subcommand's usage).
+    elif "--help" in argv or "-h" in argv or "--version" in argv:
         return parser.parse_args(argv)
     # Otherwise, treat as ``gorun vasp <argv>`` for backward compat.
     else:

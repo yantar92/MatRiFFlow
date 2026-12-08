@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+-   `mrf`, `imdg`, and all `gorun*` entry points accept `--version`.
+    The flag prints the installed MatRiFFlow version and exits.
 -   `gorun` config files can include a shared config with `include = ["default"]`
     or explicit paths, then override individual settings.
 -   All `gorun` run subcommands accept `--no-clean` to keep old job

@@ -26,6 +26,7 @@
 
 
 """Common routines used across the sub-libraries."""
+import importlib.metadata
 import logging
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
@@ -116,6 +117,20 @@ def short_path(path: str | Path) -> str:
     """
     name = Path(path).name
     return name if name else str(path)
+
+
+def package_version() -> str:
+    """Return the installed MatRiFFlow distribution version.
+
+    Console scripts are installed with distribution metadata, so the
+    normal case returns the version declared in ``pyproject.toml``.  A
+    source checkout imported without installation has no metadata; the
+    returned ``'unknown'`` keeps ``--version`` usable there.
+    """
+    try:
+        return importlib.metadata.version('MatRiFFlow')
+    except importlib.metadata.PackageNotFoundError:
+        return 'unknown'
 
 
 def open_progress_bar(
