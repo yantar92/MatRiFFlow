@@ -521,10 +521,8 @@ def structure_interpolate2(
                 next_valid_idx += 1
             right_coord = search_valid(
                 image_scales[next_valid_idx], image_scales[invalid_idx])
-            rescaled = np.linspace(
-                right_coord, image_scales[-1], num=len(image_scales[invalid_idx:]))
-            for idx, coord in enumerate(rescaled):
-                image_scales[idx + invalid_idx] = coord
+            image_scales[invalid_idx:] = np.linspace(
+                right_coord, image_scales[-1], num=len(image_scales) - invalid_idx)
         images = structure1.interpolate(structure2, image_scales, **kwargs)
         invalid_idx = all_valid(images)
     logger.info("Adjusted interpolation coordinates to %s", image_scales)
