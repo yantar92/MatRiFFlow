@@ -1780,15 +1780,15 @@ def voltage(args: Namespace) -> int:
     # Choose x-axis data and label based on selected xaxis.  The plotter
     # above has already validated --xaxis against these four choices.
     xaxis_plots = {
-        "capacity_grav": (df['capacity'], 'Capacity (mAh/g)'),
-        "capacity_vol": (df['capacity'], 'Capacity (Ah/l)'),
-        "x_form": (df['x'], f'x in {args.ion.symbol}<sub>x</sub>Host'),
-        "frac_x": (df['x'], f'Atomic Fraction of {args.ion.symbol}'),
+        "capacity_grav": ('capacity', 'Capacity (mAh/g)'),
+        "capacity_vol": ('capacity', 'Capacity (Ah/l)'),
+        "x_form": ('x', f'x in {args.ion.symbol}<sub>x</sub>Host'),
+        "frac_x": ('x', f'Atomic Fraction of {args.ion.symbol}'),
     }
-    plot_x, xlabel = xaxis_plots[args.xaxis]
+    x_column, xlabel = xaxis_plots[xaxis]
 
     plt.figure(figsize=(10, 6))
-    plt.step(plot_x, df['voltage'], where='post', color='blue', linewidth=2)
+    plt.step(df[x_column], df['voltage'], where='post', color='blue', linewidth=2)
     plt.axhline(y=0, color='gray', linestyle='--', alpha=0.7)
     plt.xlabel(xlabel)
     plt.ylabel(f'Voltage vs. {args.ion.symbol}/{args.ion.symbol}+ (V)')
