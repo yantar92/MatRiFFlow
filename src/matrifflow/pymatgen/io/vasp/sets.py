@@ -410,18 +410,17 @@ class MRFVaspInputSet(VaspInputSet):
         """
         # FIXME: pymatgen annotates user_kpoints_settings and kpoints_updates
         # as dict, but its kpoints getter also accepts Kpoints for both.
-        # Keep the runtime checks until the upstream annotations are corrected.
-        user = self.user_kpoints_settings
-        if isinstance(user, dict) and 'grid_density' in user:  # pyright: ignore[reportUnnecessaryIsInstance]
+        user = cast(dict[str, Any] | Kpoints, self.user_kpoints_settings)
+        if isinstance(user, dict) and 'grid_density' in user:
             return user['grid_density']
         if isinstance(user, Kpoints):
             return None
-        updates = self.kpoints_updates
-        if isinstance(updates, dict) and 'grid_density' in updates:  # pyright: ignore[reportUnnecessaryIsInstance]
+        updates = cast(dict[str, Any] | Kpoints, self.kpoints_updates)
+        if isinstance(updates, dict) and 'grid_density' in updates:
             return updates['grid_density']
         if isinstance(updates, Kpoints):
             return None
-        kconfig = self._config_dict.get('KPOINTS', {})
+        kconfig = cast(dict[str, Any] | Kpoints | None, self._config_dict.get('KPOINTS'))
         if isinstance(kconfig, dict) and 'grid_density' in kconfig:
             return kconfig['grid_density']
         return None
@@ -651,7 +650,7 @@ class MRFDerivedInputSet(MRFVaspInputSet):
         # ``dict | Kpoints``.
         if self.prev_kpoints and isinstance(self.prev_kpoints, Kpoints):
             return self.prev_kpoints
-        return super().kpoints_updates
+        return cast(dict[str, Any], super().kpoints_updates)
 
     def __post_init__(self) -> None:
         # FIXME: We should make heaver use of caching MRFVaspDir
