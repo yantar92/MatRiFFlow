@@ -578,15 +578,14 @@ class VasplogMixin:
         context_rules: dict[str, int] = log_matchers.get('__context', {})
         extra_msgs = log_matchers.get('__extra_message', {})
 
-        # Build matcher dictionary {compiled_pattern: warn_name}
-        warn_patterns = {}
+        warn_patterns: dict[str, tuple[list[re.Pattern[str]], int]] = {}
         for warn_name, matchers in log_matchers.items():
             if warn_name.startswith('__'):
                 continue
-            warn_patterns[warn_name] = {
-                'patterns': [re.compile(m) for m in matchers],
-                'context': context_rules.get(warn_name, 0)
-            }
+            warn_patterns[warn_name] = (
+                [re.compile(m) for m in matchers],
+                context_rules.get(warn_name, 0),
+            )
 
         result = VaspWarnings()
         # Process text line by line for memory efficiency
@@ -599,9 +598,7 @@ class VasplogMixin:
             if any(re.search(p, line) for p in exclude_re):
                 continue
             # Check warning patterns
-            for warn_name, config in warn_patterns.items():
-                patterns = config['patterns']
-                context = config['context']
+            for warn_name, (patterns, context) in warn_patterns.items():
                 if any(p.search(line) for p in patterns):
                     # Collect context
                     end_idx = min(i - 1 + context + 1, n_lines)
