@@ -298,7 +298,7 @@ def _render_table(
         console = Console()
     table = Table(box=None, show_header=True, header_style="bold",
                   padding=(0, 1))
-    for col in df.columns:
+    for col in map(str, df.columns):
         label = ALL_FIELDS.get(col, col)
         assert label is not None
         if col == 'dir':
@@ -308,7 +308,7 @@ def _render_table(
         else:
             table.add_column(label, justify="right", no_wrap=True)
     for _, row in df.iterrows():
-        table.add_row(*[str(v) for v in row])
+        table.add_row(*map(str, row))
     console.print(table)
 
 
