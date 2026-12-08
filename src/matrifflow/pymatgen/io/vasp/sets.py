@@ -47,6 +47,7 @@ from pymatgen.io.vasp.inputs import (
     PmgVaspPspDirError,
     Poscar,
     Potcar,
+    PotcarSingle,
 )
 from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
 from pymatgen.io.ase import AseAtomsAdaptor
@@ -265,7 +266,8 @@ class MRFVaspInputSet(VaspInputSet):
         except (FileNotFoundError, ValueError, KeyError):
             potcar = None
         if potcar:
-            enmax = max(single.enmax for single in potcar)
+            potentials = cast(Sequence[PotcarSingle], potcar)
+            enmax = max(float(single.enmax) for single in potentials)
             return enmax, ENCUT_RELAX_FACTOR * enmax
         return ENCUT_DEFAULT, ENCUT_RELAX_DEFAULT
 
