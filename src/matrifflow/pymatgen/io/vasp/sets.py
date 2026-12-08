@@ -52,7 +52,7 @@ from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
 from pymatgen.io.ase import AseAtomsAdaptor
 from ase.calculators.vasp.setups \
     import setups_defaults as ase_potential_defaults
-from ase.mep import idpp_interpolate
+from ase import mep
 from matrifflow.pymatgen.core.structure import\
     merge_structures, structure_interpolate2, structure_is_valid2
 from matrifflow.pymatgen.io.vasp.incar_toml import (
@@ -1052,7 +1052,7 @@ class MRFNEBVaspInputSet(MRFDerivedInputSet):
             # mic=True is important as periodic boundary conditions are not
             # considered between images otherwise
             # Note: traj=None is handled OK despite type mismatch (no type definition in ASE)
-            idpp_interpolate(images_ase, mic=True, traj=None)  # pyright: ignore[reportArgumentType] 
+            mep.idpp_interpolate(images_ase, mic=True, traj=None)  # pyright: ignore[reportArgumentType]
             str_images = [adaptor.get_structure(s) for s in images_ase]
 
         # Setup NEB image VASP inputsets
