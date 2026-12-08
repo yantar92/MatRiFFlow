@@ -443,9 +443,15 @@ def strain(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
             logger.info("%s: %s -> %f", attr_name, value, new_val)
             setattr(args, attr_name, new_val)
 
-    strainsa = np.linspace(args.amin, args.amax, args.asteps)
-    strainsb = np.linspace(args.bmin, args.bmax, args.bsteps)
-    strainsc = np.linspace(args.cmin, args.cmax, args.csteps)
+    def strain_values(axis: str) -> np.ndarray[tuple[int], np.dtype[np.float64]]:
+        start: float = getattr(args, axis + 'min')
+        stop: float = getattr(args, axis + 'max')
+        steps: int = getattr(args, axis + 'steps')
+        return np.linspace(start, stop, steps)
+
+    strainsa = strain_values('a')
+    strainsb = strain_values('b')
+    strainsc = strain_values('c')
 
     strains = [[straina, strainb, strainc]
                for straina in strainsa
