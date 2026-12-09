@@ -667,7 +667,7 @@ def structure_matches(
         cpus = max(1, cpus - 1)
         # ``True`` means "use cpu_count - 1 workers", so it must not be
         # treated as the integer 1 (bool is a subclass of int).
-        if isinstance(multithread, int) and not isinstance(multithread, bool):
+        if multithread is not True:
             cpus = min(multithread, cpus)
         with Pool(processes=cpus) as pool:
             tasks = [(struct, known) for known in _known_structs]
