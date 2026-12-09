@@ -1051,7 +1051,7 @@ def _hull_get_entries_recursively(
             total=len(vaspdirs),
             title='Reading VASP outputs'):
         try:
-            if vaspdir.final_energy is None:
+            if np.isnan(vaspdir.final_energy):
                 n_skipped += 1
                 continue
             if not vaspdir.converged:
@@ -1427,7 +1427,7 @@ def hull(args: Namespace) -> int:
             extra_vaspdir = None
             try:
                 extra_vaspdir = MRFVaspDir(Path(extra_path))
-                if extra_vaspdir.final_energy is None:
+                if np.isnan(extra_vaspdir.final_energy):
                     print(f"Skipping {extra_path}: no final energy")
                     continue
                 if not extra_vaspdir.converged:
@@ -1712,7 +1712,7 @@ def voltage(args: Namespace) -> int:
             extra_vaspdir = None
             try:
                 extra_vaspdir = MRFVaspDir(Path(extra_path))
-                if extra_vaspdir.final_energy is None:
+                if np.isnan(extra_vaspdir.final_energy):
                     print(f"Skipping {extra_path}: no final energy")
                     continue
                 if not extra_vaspdir.converged:
