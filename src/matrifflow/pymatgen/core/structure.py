@@ -269,7 +269,7 @@ def get_matched_structure(
             if not matched[matched_idx] \
                and ((not match_species)
                     # FIXME: Pymatgen type definition needs to be fixed
-                    or cast(PeriodicSite, reference_struct[idx]).species
+                    or reference_struct[idx].species
                     == cast(PeriodicSite, target_struct[matched_idx]).species):
                 matched[matched_idx] = True
                 result_sites.append(target_struct[matched_idx])
@@ -555,8 +555,8 @@ def structure_is_valid2(structure: Structure, frac_tol: float = 0.5) -> bool:
             # atomic_radius is typed as `FloatWithUnit | None`, but is a
             # float subclass in practice.
             max_dist = frac_tol * (
-                cast(float, cast(PeriodicSite, structure[i]).specie.atomic_radius)
-                + cast(float, cast(PeriodicSite, structure[j]).specie.atomic_radius)
+                cast(float, structure[i].specie.atomic_radius)
+                + cast(float, structure[j].specie.atomic_radius)
             )
             if dist < max_dist:
                 return False
@@ -757,7 +757,7 @@ def structure_perturb(
     while True:
         structure.perturb(distance, min_distance)
         # FIXME: cast is necessary because pymatgen does not properly define type
-        if 'selective_dynamics' in cast(PeriodicSite, orig_structure[0]).properties:
+        if 'selective_dynamics' in orig_structure[0].properties:
             warnings.warn(
                 "Not perturbing site coordinates restricted by selective_dynamics"
             )

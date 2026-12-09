@@ -36,7 +36,7 @@ import numpy as np
 import networkx as nx
 from networkx import MultiDiGraph
 from networkx.algorithms import cycles
-from pymatgen.core import Structure, PeriodicSite
+from pymatgen.core import Structure
 from matrifflow.common import open_progress_bar
 from matrifflow.pymatgen.core.structure import\
     merge_structures, structure_matches
@@ -140,8 +140,8 @@ class NEB_Graph(_NEBGraphBase):
                         for idx in jimage_idxs:
                             # FIXME: Pymatgen's idx does not do the type properly
                             site_from =\
-                                cast(PeriodicSite, structures[from_idx][idx]).to_unit_cell()
-                            site_to = cast(PeriodicSite, structures[to_idx][idx]).to_unit_cell()
+                                structures[from_idx][idx].to_unit_cell()
+                            site_to = structures[to_idx][idx].to_unit_cell()
                             assert site_from is not None
                             assert site_to is not None
                             lattice = structures[from_idx].lattice

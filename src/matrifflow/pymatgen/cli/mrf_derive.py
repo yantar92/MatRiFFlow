@@ -1121,7 +1121,7 @@ def fill(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
                 [structure[idx] for idx in idxs]
             )
             for idx in idxs:
-                site = cast(PeriodicSite, structure[idx])
+                site = structure[idx]
                 site.properties['__species'] = site.species
                 site.species = pmg.DummySpecie('X')
             structure = trans.apply_transformation(structure)
@@ -1249,12 +1249,10 @@ def atat(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
     # FIXME: pymatgen upstream: Structure.__getitem__ lacks @overload for
     # int vs slice, so pyright infers list[PeriodicSite] | PeriodicSite.
     # Cast works around the false positive until upstream is fixed.
-    if 'selective_dynamics' in cast(PeriodicSite, ref_structure[0]).properties:
+    if 'selective_dynamics' in ref_structure[0].properties:
         for idx, site in enumerate(structure):
-            site.properties['selective_dynamics'] = cast(
-                PeriodicSite,
-                ref_structure[idx % len(ref_structure)]
-            ).properties['selective_dynamics']
+            site.properties['selective_dynamics'] =\
+                ref_structure[idx % len(ref_structure)].properties['selective_dynamics']
 
     # Cleanup vacancies
     structure.remove_species(['X'])
@@ -1478,7 +1476,7 @@ def _append_valid(
     )
 
     while not structure_is_valid2(structure, frac_tol):
-        site = cast(PeriodicSite, structure[-1])
+        site = structure[-1]
         # FIXME: Pyright assignment mismatch is a pymatgen upstream bug.
         # Lattice.get_points_in_sphere return type annotation has
         # `tuple[NDArray]` (1-element) where it should be
