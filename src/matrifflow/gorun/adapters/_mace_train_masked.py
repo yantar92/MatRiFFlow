@@ -183,9 +183,12 @@ def _masked_stress(
     contributions are detached.  Falls back to the standard
     per-structure stress loss when atomic stresses are absent.
     """
+    # FIXME: MACE annotates TensorDict as dict[str, Tensor], but
+    # returns atomic_stresses=None unless compute_atomic_stresses is
+    # set.
     if (
         'atomic_stresses' not in pred
-        or pred['atomic_stresses'] is None
+        or pred['atomic_stresses'] is None  # pyright: ignore[reportUnnecessaryComparison]
     ):
         return mace_loss.weighted_mean_squared_stress(ref, pred, ddp)
 
