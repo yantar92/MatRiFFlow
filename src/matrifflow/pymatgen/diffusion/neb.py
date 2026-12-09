@@ -597,9 +597,7 @@ def get_neb_pairs(
     # Arrange 1-to-1 site matching in all the provided structures
     # including prototype (needed to detect insertion sites)
     for idx, struct in enumerate(structures):
-        if struct is not None:
-            structures[idx] =\
-                get_matched_structure(prototype, struct)
+        structures[idx] = get_matched_structure(prototype, struct)
 
     uniq_structures = structures
     # Remove duplicates in the inserted sites.
