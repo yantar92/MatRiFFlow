@@ -341,7 +341,7 @@ def test_hull_get_entries_recursively_builds_entries(monkeypatch) -> None:
     structure = Structure(Lattice.cubic(3.0), ["Li"], [[0, 0, 0]])
     converged = _FakeVaspDir(structure, -5.0)
     unconverged = _FakeVaspDir(structure, -5.0, converged=False)
-    no_energy = _FakeVaspDir(structure, None)
+    no_energy = _FakeVaspDir(structure, float("nan"))
     vaspdirs = {
         Path("/x/a"): converged,
         Path("/x/b"): unconverged,
@@ -639,7 +639,7 @@ def test_hull_extra_dirs_add_valid_and_skip_invalid(
         final_structure=structure, energy=-7.2 * len(structure))
     unconverged = _mock_vaspdir(
         final_structure=structure, energy=-80.0, converged=False)
-    no_energy = _mock_vaspdir(final_structure=structure)
+    no_energy = _mock_vaspdir(final_structure=structure, energy=float("nan"))
     _patch_extra_vaspdirs(monkeypatch, {
         "good": good,
         "unconverged": unconverged,
@@ -781,7 +781,7 @@ def test_voltage_extra_dirs_add_valid_and_skip_invalid(
         final_structure=structure, energy=-7.5 * len(structure))
     unconverged = _mock_vaspdir(
         final_structure=structure, energy=-80.0, converged=False)
-    no_energy = _mock_vaspdir(final_structure=structure)
+    no_energy = _mock_vaspdir(final_structure=structure, energy=float("nan"))
     _patch_extra_vaspdirs(monkeypatch, {
         "good": good,
         "unconverged": unconverged,

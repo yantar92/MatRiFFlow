@@ -641,7 +641,7 @@ def test_status_incomplete_vasprun(tmp_path, monkeypatch) -> None:
     (d / 'OUTCAR').write_text('')
     (d / 'vasprun.xml').write_text('<modeling/>')
     fake = _FakeVaspdir(
-        vasprun=None, final_energy=None,
+        vasprun=None, final_energy=float("nan"),
         converged_electronic=False, converged_ionic=False,
         files={'OUTCAR', 'vasprun.xml'})
     text, code = _status(monkeypatch, {str(d): fake})
