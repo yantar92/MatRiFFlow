@@ -1246,9 +1246,6 @@ def atat(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
             f" {len(ref_structure)}; ATAT: {len(structure)}")
 
     # Assign selective dynamics as in original POSCAR
-    # FIXME: pymatgen upstream: Structure.__getitem__ lacks @overload for
-    # int vs slice, so pyright infers list[PeriodicSite] | PeriodicSite.
-    # Cast works around the false positive until upstream is fixed.
     if 'selective_dynamics' in ref_structure[0].properties:
         for idx, site in enumerate(structure):
             site.properties['selective_dynamics'] =\
