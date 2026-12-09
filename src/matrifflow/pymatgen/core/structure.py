@@ -602,20 +602,20 @@ class StructureDuplicateWarning(UserWarning):
 
 
 # Global variable to hold the worker function.
-_GLOBAL_WORKER = None
+_global_worker = None
 
 
 def _worker_wrapper(args: tuple[Structure, Structure]) -> bool:
     """Unpack arguments and call the global worker function.
 
     Args:
-        args: Tuple of arguments forwarded to ``_GLOBAL_WORKER``.
+        args: Tuple of arguments forwarded to ``_global_worker``.
 
     Returns:
-        Result of ``_GLOBAL_WORKER(*args)``.
+        Result of ``_global_worker(*args)``.
     """
-    assert _GLOBAL_WORKER is not None
-    return _GLOBAL_WORKER(*args)
+    assert _global_worker is not None
+    return _global_worker(*args)
 
 
 def structure_matches(
@@ -658,8 +658,8 @@ def structure_matches(
         )
 
     if multithread is not False:
-        global _GLOBAL_WORKER
-        _GLOBAL_WORKER = cmp_fun
+        global _global_worker
+        _global_worker = cmp_fun
         cpus = int(os.environ.get(
             'SLURM_CPUS_ON_NODE',
             multiprocessing.cpu_count()))

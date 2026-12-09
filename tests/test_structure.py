@@ -668,5 +668,5 @@ def test_structure_matches_custom_cmp_fun(cscl: Structure) -> None:
 def test_worker_wrapper(cscl: Structure, monkeypatch) -> None:
     """_worker_wrapper unpacks args and calls the global worker."""
     monkeypatch.setattr(
-        structure_module, "_GLOBAL_WORKER", lambda a, b: a is b)
+        structure_module, "_global_worker", lambda a, b: a is b)
     assert structure_module._worker_wrapper((cscl, cscl)) is True
