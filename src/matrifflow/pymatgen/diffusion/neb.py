@@ -83,11 +83,26 @@ class NEB_Graph(_NEBGraphBase):
             considered when computing displacement vectors.
     """
 
+    def __new__(
+            cls,
+            structures: list[Structure] | None = None,
+            jimage_idxs: list[int] | None = None,
+            multithread: bool = False,
+            *,
+            backend: str | None = None) -> 'NEB_Graph':
+        """Allocate a native NetworkX graph, rejecting alternative backends."""
+        if backend not in (None, 'networkx'):
+            raise ValueError(
+                f'NEB_Graph supports only the native NetworkX backend; got {backend!r}')
+        return object.__new__(cls)
+
     def __init__(
             self,
             structures: list[Structure] | None = None,
             jimage_idxs: list[int] | None = None,
-            multithread: bool = False):
+            multithread: bool = False,
+            *,
+            backend: str | None = None) -> None:
         """Build a complete NEB diffusion graph.
 
         All structures must share the same lattice and have one-to-one
@@ -108,6 +123,11 @@ class NEB_Graph(_NEBGraphBase):
                 or None for shortest-path only.
             multithread: Whether to use multithreading for distance
                 matrix computation.
+            backend: None or 'networkx' for the native NetworkX implementation.
+                Alternative backends are not supported.
+
+        Raises:
+            ValueError: If BACKEND selects an alternative implementation.
         """
 
         super().__init__()
