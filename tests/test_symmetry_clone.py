@@ -34,6 +34,8 @@ SpacegroupAnalyzer calls (see tests/conftest.py).
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
 from pymatgen.core import Element, Lattice, Structure, SymmOp
@@ -63,6 +65,21 @@ def interstitial() -> Structure:
         ["Na", "Na"],
         [[0.0, 0.0, 0.0], [0.1, 0.2, 0.3]],
     )
+
+
+@pytest.mark.parametrize('transformation_cls', [
+    SymmetryFillTransformation, SymmetryCloneTransformation,
+])
+@pytest.mark.parametrize('sym_operations', [
+    [], [object()], [IDENTITY, object()], [object(), IDENTITY], (IDENTITY,), None,
+])
+def test_constructors_reject_invalid_operations(
+        transformation_cls: Any,
+        sym_operations: Any) -> None:
+    """Both constructors reject empty lists and invalid operation types."""
+    kwargs = {'element_list': ['Na']} if transformation_cls is SymmetryFillTransformation else {}
+    with pytest.raises(ValueError, match='sym_operations must be'):
+        transformation_cls(sym_operations, **kwargs)
 
 
 # --- SymmetryFillTransformation --------------------------------------------

@@ -61,10 +61,14 @@ class SymmetryFillTransformation(AbstractTransformation):
         """Create structure with sites cloned according to symmetry.
 
         Args:
-            sym_operations: List of SymmOp *fractional* operations to be
+            sym_operations: Non-empty list of SymmOp *fractional* operations to be
                 applied or a reference Structure to be used to generate the
                 operations.
             element_list: List of species to be cloned.
+
+        Raises:
+            ValueError: SYM_OPERATIONS is neither a Structure nor a non-empty
+                list containing only SymmOp objects.
         """
         self.element_set = set(map(get_el_sp, element_list))
 
@@ -72,12 +76,16 @@ class SymmetryFillTransformation(AbstractTransformation):
             analyzer = SpacegroupAnalyzer(sym_operations)
             # Fractional
             self.sym_operations = analyzer.get_symmetry_operations()
-        elif (isinstance(sym_operations, list) and
-              isinstance(sym_operations[0], SymmOp)):
+        # Validate untyped callers despite the annotated input contract.
+        elif isinstance(sym_operations, list):  # pyright: ignore[reportUnnecessaryIsInstance]
+            if not sym_operations or not all(
+                    isinstance(op, SymmOp)  # pyright: ignore[reportUnnecessaryIsInstance]
+                    for op in sym_operations):
+                raise ValueError('sym_operations must be a non-empty list of SymmOp')
             self.sym_operations = sym_operations
         else:
             raise ValueError(
-                "sym_operations must be Structure of a list of SymmOp")
+                'sym_operations must be a Structure or a non-empty list of SymmOp')
 
     def apply_transformation(
             self,
@@ -182,7 +190,7 @@ class SymmetryCloneTransformation(AbstractTransformation):
         """Initialise symmetry clone transformation.
 
         Args:
-            sym_operations: List of fractional SymmOp objects, or a
+            sym_operations: Non-empty list of fractional SymmOp objects, or a
                 Structure used to derive them via
                 ``SpacegroupAnalyzer``.
             filter_cls: Optional filter object.  Must implement
@@ -191,6 +199,10 @@ class SymmetryCloneTransformation(AbstractTransformation):
             tol: Distance tolerance for equivalence.  Two clones are
                 considered identical if the sum of site distances is
                 below ``tol``.
+
+        Raises:
+            ValueError: SYM_OPERATIONS is neither a Structure nor a non-empty
+                list containing only SymmOp objects.
         """
         self.tol = tol
         self.filter_cls = filter_cls
@@ -198,12 +210,16 @@ class SymmetryCloneTransformation(AbstractTransformation):
             analyzer = SpacegroupAnalyzer(sym_operations)
             # Fractional
             self.sym_operations = analyzer.get_symmetry_operations()
-        elif (isinstance(sym_operations, list) and
-              isinstance(sym_operations[0], SymmOp)):
+        # Validate untyped callers despite the annotated input contract.
+        elif isinstance(sym_operations, list):  # pyright: ignore[reportUnnecessaryIsInstance]
+            if not sym_operations or not all(
+                    isinstance(op, SymmOp)  # pyright: ignore[reportUnnecessaryIsInstance]
+                    for op in sym_operations):
+                raise ValueError('sym_operations must be a non-empty list of SymmOp')
             self.sym_operations = sym_operations
         else:
             raise ValueError(
-                "sym_operations must be Structure of a list of SymmOp")
+                'sym_operations must be a Structure or a non-empty list of SymmOp')
 
     def get_all_clones(
             self,
