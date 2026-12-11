@@ -397,16 +397,17 @@ class NEB_Graph(_NEBGraphBase):
         Returns:
             bool: True if all checked vertices are on infinite paths.
         """
-        _checked = []
+        checked: list[object] = []
         if idxs is None:
             idxs = [idx for idx, _ in enumerate(self.structures)]
         for idx in idxs:
             struct = self.structures[idx]
-            if struct.properties['_orig_idx'] in _checked:
+            original_idx = cast(object, struct.properties['_orig_idx'])
+            if original_idx in checked:
                 continue
             if not self.diffusion_path_infinite(idx):
                 return False
-            _checked.append(struct.properties['_orig_idx'])
+            checked.append(original_idx)
         return True
 
     def get_min_cutoff(

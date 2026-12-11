@@ -122,7 +122,7 @@ def _merge_toml(
             sub_raw = cast(dict[str, object], raw_val) if isinstance(raw_val, dict) else {}
             sub_defaults = cast(dict[str, object], default) if isinstance(default, dict) else {}
             sub_merged = _merge_toml(
-                value, sub_raw, sub_defaults,
+                cast(dict[str, object], value), sub_raw, sub_defaults,
                 is_bootstrap=is_bootstrap,
                 always_include=always_include,
                 preserve_defaults=preserve_defaults,

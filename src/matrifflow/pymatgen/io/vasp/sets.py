@@ -578,7 +578,7 @@ class MRFVaspInputSet(VaspInputSet):
                     "Writing trajectory file %s",
                     output_dir / 'NEB_trajectory.cif')
                 # Store NEB path snapshot
-            image_structures = []
+            image_structures: list[Structure] = []
             for img in self.images:
                 s = img.structure
                 if s is None:

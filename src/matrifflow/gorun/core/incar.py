@@ -72,7 +72,7 @@ def _flatten_toml(raw: dict[str, object]) -> dict[str, object]:
     result: dict[str, object] = {}
     for key, val in raw.items():
         if isinstance(val, dict):
-            result.update(val)
+            result.update(cast(dict[str, object], val))
         else:
             result[key] = val
     return result

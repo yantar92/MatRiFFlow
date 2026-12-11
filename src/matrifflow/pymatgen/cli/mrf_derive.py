@@ -1107,7 +1107,7 @@ def fill(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
         prototype = pmg.Structure.from_file(args.input_directory)
 
     trans = SymmetryFillTransformation(prototype, ['X'])
-    structures = []
+    structures: list[Structure] = []
     for struct_path in args.uniq_sites:
         logger.info("Reading structure from %s", struct_path)
         structure_run = _read_vasprun(struct_path)
@@ -1400,8 +1400,8 @@ def __neb_diffusion_get_inputset(
         frac_tol = args.frac_tol
         method = args.path_method
     inputset = MRFNEBVaspInputSet(
-        directory=beg.properties['origin_path'],
-        target_directory=end.properties['origin_path'],
+        directory=cast(str, beg.properties['origin_path']),
+        target_directory=cast(str, end.properties['origin_path']),
         fix_cutoff=args.fix_dist if args.fix_dist > 0 else None,
         method=method,
         frac_tol=frac_tol,
@@ -1567,11 +1567,11 @@ def neb_diffusion(args: Namespace) -> dict[str, list[MRFNEBVaspInputSet]]:
         with warnings.catch_warnings(action="ignore"):
             graph_inputs = __neb_diffusion_get_inputsets(
                 unfiltered_pairs, args, auto_nimages=True)
-        graph_images = []
+        graph_images: list[Structure] = []
         for inputset in graph_inputs:
             assert inputset.images is not None
             for image in inputset.images:
-                graph_images.append(image.structure)
+                graph_images.append(cast(Structure, image.structure))
         graph_combined = merge_structures(graph_images, tol=0.1)
         graph_combined.to_file(graph_file)
 

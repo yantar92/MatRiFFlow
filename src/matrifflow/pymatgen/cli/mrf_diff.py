@@ -34,6 +34,7 @@ import shutil
 import warnings
 from argparse import Namespace
 from collections.abc import Mapping
+from typing import cast
 from xml.etree.ElementTree import ParseError
 
 from pymatgen.analysis.structure_matcher import StructureMatcher
@@ -174,7 +175,7 @@ def _read_structures(
 
 def _structure_source_dir(structure: Structure) -> str:
     """Return the source path recorded by the structure readers."""
-    return str(structure.properties['source_dir'])
+    return str(cast(str, structure.properties['source_dir']))
 
 
 def _copy_structures_to(
@@ -220,8 +221,8 @@ def diff_structures(args: Namespace) -> None:
             # Err if energy is available in one structure, but not
             # another.
             if not math.isclose(
-                    str1.properties['final_energy'],
-                    str2.properties['final_energy'],
+                    cast(float, str1.properties['final_energy']),
+                    cast(float, str2.properties['final_energy']),
                     abs_tol=math.pow(10, -args.energy_tol)):
                 return False
         if matcher.fit(str1, str2):

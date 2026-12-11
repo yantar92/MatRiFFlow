@@ -67,7 +67,7 @@ class MapsAdapter:
     def validate_environment(self) -> None:
         """Require maps, pollmach, and a working VASP environment."""
         import shutil as _shutil
-        missing = []
+        missing: list[str] = []
         for cmd in ("maps", "pollmach"):
             if _shutil.which(cmd) is None:
                 missing.append(cmd)

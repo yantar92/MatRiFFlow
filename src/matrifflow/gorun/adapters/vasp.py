@@ -124,7 +124,7 @@ class VaspAdapter:
         from ``~/.config/.pmgrc.yaml`` (legacy ``~/.pmgrc.yaml``)
         rather than an environment variable.
         """
-        missing = []
+        missing: list[str] = []
         for var in ("VASP_PATH",):
             if var not in os.environ:
                 missing.append(var)

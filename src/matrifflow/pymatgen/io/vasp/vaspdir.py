@@ -45,6 +45,7 @@ from typing import cast, Collection, Any
 from collections.abc import Callable, Mapping
 import lmdb
 import numpy as np
+from numpy.typing import NDArray
 from monty.json import MSONable
 from alive_progress import alive_it
 from pymatgen.core.structure import Structure
@@ -666,6 +667,7 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
             pending = self._pending_writes.get(key)
         if pending is not None:
             assert isinstance(pending, dict)
+            pending = cast(dict[str, object], pending)
             if (pending.get('version') == self.CACHE_VERSION
                     and pending.get('hash') == current_hash):
                 self._parsed_files = {}
@@ -1163,11 +1165,11 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
     def _compute_max_force(self, include_constrained: bool) -> float | None:
         forces = self._vasprun_final_forces()
         if forces is None:
-            outcar = self['OUTCAR']
+            outcar: Outcar | None = self['OUTCAR']
             forces = outcar.final_forces if outcar is not None else None
         return self._max_force_from_forces(forces, include_constrained)
 
-    def _vasprun_final_forces(self) -> np.ndarray | None:
+    def _vasprun_final_forces(self) -> NDArray[np.float64] | None:
         """Final ionic forces from vasprun.xml, or None if unavailable."""
         run = self['vasprun.xml']
         if run is None:
@@ -1178,10 +1180,10 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
         forces = steps[-1].get('forces')
         if forces is None:
             return None
-        return np.asarray(forces, dtype=float)
+        return np.asarray(forces, dtype=np.float64)
 
     def _max_force_from_forces(
-            self, forces: np.ndarray | None, include_constrained: bool,
+            self, forces: NDArray[np.float64] | None, include_constrained: bool,
     ) -> float | None:
         """Maximum force magnitude from *forces*, honouring constraints."""
         if forces is None or len(forces) == 0:
@@ -1202,14 +1204,14 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
             return None
         return float(np.max(magnitudes))
 
-    def _selective_dynamics(self) -> np.ndarray | None:
+    def _selective_dynamics(self) -> NDArray[np.bool_] | None:
         """Selective dynamics flags for the calculation.
 
         Read from the POSCAR, falling back to the CONTCAR when the
         POSCAR is absent.
 
         Returns:
-            np.ndarray | None: Boolean array of shape ``(n_atoms, 3)``
+            Boolean array of shape ``(n_atoms, 3)``
             where each row marks whether that Cartesian direction is
             free to move.  ``None`` when neither file is available or
             neither has selective dynamics constraints.
@@ -1224,7 +1226,7 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
             except (OSError, ValueError, IndexError):
                 continue
             if selective is not None:
-                return np.asarray(selective, dtype=bool)
+                return np.asarray(selective, dtype=np.bool_)
         return None
 
     def check_displacements(self) -> bool:

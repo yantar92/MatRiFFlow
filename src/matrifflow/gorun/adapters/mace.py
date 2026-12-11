@@ -125,7 +125,7 @@ def _strip_constraints(structures: list[Atoms]) -> int:
     """
     count = 0
     for atoms in structures:
-        if len(atoms.constraints) == 0:
+        if not atoms.constraints:
             continue
         results: dict[str, object] = {
             "forces": atoms.get_forces(apply_constraint=False),
@@ -325,11 +325,11 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
         select_raw = self.DEFAULTS.get("fine_tuning_select", {})
         if not isinstance(select_raw, dict):
             raise TypeError("DEFAULTS['fine_tuning_select'] must be a dict")
-        select_defaults: dict[str, Any] = dict(select_raw)
+        select_defaults = dict(cast(dict[str, object], select_raw))
         train_raw = self.DEFAULTS.get("run_train", {})
         if not isinstance(train_raw, dict):
             raise TypeError("DEFAULTS['run_train'] must be a dict")
-        train_defaults: dict[str, Any] = dict(train_raw)
+        train_defaults = dict(cast(dict[str, object], train_raw))
 
         # Build sets of known keys for auto-routing.
         known_select_keys: set[str] = set(select_defaults.keys())
@@ -345,9 +345,9 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
         for key, val in raw_toml.items():
             if isinstance(val, dict):
                 if key == "fine_tuning_select":
-                    merged_select.update(val)
+                    merged_select.update(cast(dict[str, object], val))
                 elif key == "run_train":
-                    merged_train.update(val)
+                    merged_train.update(cast(dict[str, object], val))
 
         section_overrides = incar_overrides.get("fine_tuning_select", {})
         if section_overrides:
@@ -477,7 +477,7 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
         Raises ``ValueError`` when a required parameter is missing
         or empty.
         """
-        missing = []
+        missing: list[str] = []
         for attr in self.REQUIRED:
             val = getattr(self, attr, None)
             if val is None or val == "":
@@ -504,7 +504,7 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
 
     def validate_environment(self) -> None:
         """Check that required external files exist."""
-        missing = []
+        missing: list[str] = []
         for label, path in [
             ("foundation model", self.model_path),
             ("replay data", self.replay_xyz),
@@ -631,10 +631,9 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
             val = self._read_and_clean(self.val_data_path)
         elif self.data_path:
             structures = self._read_and_clean(self.data_path)
-            train, val = require_type(
-                model_selection.train_test_split(
-                    structures, test_size=self.split_ratio, random_state=self.seed),
-                list[list[Atoms]])
+            split = cast(list[object], model_selection.train_test_split(
+                structures, test_size=self.split_ratio, random_state=self.seed))
+            train, val = require_type(split, list[list[Atoms]])
         else:
             print(
                 "No data source specified "
@@ -714,7 +713,7 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
         if runfile_py.is_file():
             return _wrap_command('python -u RUNFILE.py')
 
-        parts = []
+        parts: list[str] = []
         if not self.no_fine_tuning_select:
             train_xyz = path / "train.xyz"
             need_select = maybe_regenerate(

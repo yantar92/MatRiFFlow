@@ -222,7 +222,7 @@ def print_seconds(seconds: float) -> str:
     minutes, seconds = divmod(seconds, 60)
     if days == 0 and hours == 0 and minutes == 0:
         return "now"
-    output = []
+    output: list[str] = []
     if not negative:
         output.append("in")
     if days != 0:
@@ -350,8 +350,8 @@ def _get_neb_summary(vaspdir: MRFVaspDir) -> str:
     """Return a rich-markup string summarising NEB image distances."""
     neb_dirs = vaspdir.neb_dirs()
     assert neb_dirs is not None
-    neb_structures = []
-    neb_structures_initial = []
+    neb_structures: list[Structure | None] = []
+    neb_structures_initial: list[Structure | None] = []
     for nebimagedir in neb_dirs:
         neb_structures.append(
             nebimagedir.final_structure or nebimagedir.initial_structure)
@@ -362,7 +362,7 @@ def _get_neb_summary(vaspdir: MRFVaspDir) -> str:
             structure_distance(str1, str2, tol=0)
             if str1 is not None and str2 is not None else None
             for str1, str2 in zip(structs, structs[1:])]
-        parts = []
+        parts: list[str] = []
         for idx, dist in enumerate(dists):
             if dist is None:
                 # An image dir may exist without POSCAR/CONTCAR (e.g. a
@@ -432,7 +432,7 @@ def _details_text(row: _RunRow) -> str:
     Combines the running progress message, CPU time, and NEB image
     distances (markup stripped) into a single ``|``-separated string.
     """
-    parts = []
+    parts: list[str] = []
     if row.progress:
         parts.append(row.progress)
     if row.cpu_time:
@@ -551,7 +551,7 @@ def status(args: Namespace) -> int:
         for wdir in sorted(paths_no_output):
             console.print(Text.assemble(("  ", ""), (str(wdir), "")))
 
-    incars = []
+    incars: list[Incar] = []
     # warning name -> category (running/converged/unconverged) -> list of
     # (dir, message, tips, source) tuples.
     dirs_with_warnings: dict[str, dict[str, list[tuple[str, str, list[str], str | None]]]] = {}

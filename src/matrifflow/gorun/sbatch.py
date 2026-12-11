@@ -193,7 +193,12 @@ def _merge_config(
     for key, value in overlay.items():
         previous = base.get(key)
         if isinstance(previous, dict) and isinstance(value, dict):
-            _merge_config(previous, value, source, f"{prefix}{key}.")
+            _merge_config(
+                cast(dict[str, object], previous),
+                cast(dict[str, object], value),
+                source,
+                f"{prefix}{key}.",
+            )
         elif previous is not None and isinstance(previous, dict) != isinstance(value, dict):
             raise ValueError(f"{source}: cannot merge table with value at {prefix}{key}")
         else:

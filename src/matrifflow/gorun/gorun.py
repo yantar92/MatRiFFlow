@@ -483,7 +483,7 @@ def _parse_args(
 def _make_vasp_adapter(args: argparse.Namespace) -> VaspAdapter:
     """Build a VaspAdapter from parsed CLI args."""
     # --incar parsing: "ALGO:Normal NELM:200" -> {"ALGO": "Normal", "NELM": "200"}
-    incar_mods = None
+    incar_mods: dict[str, str] | None = None
     if args.incar:
         incar_mods = {}
         for item in args.incar:

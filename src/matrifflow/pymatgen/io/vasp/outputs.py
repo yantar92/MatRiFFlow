@@ -38,6 +38,7 @@ from pathlib import Path
 from monty.json import MSONable
 from monty.io import zopen
 import numpy as np
+from numpy.typing import NDArray
 from pymatgen.util.typing import PathLike
 from pymatgen.io.vasp.outputs import Vasprun as pmgVasprun
 from pymatgen.io.vasp.outputs import Outcar as pmgOutcar
@@ -162,7 +163,7 @@ class Vasprun(pmgVasprun):
         Returns:
             bool: True if all forces are below threshold.
         """
-        final_forces = np.array(self.ionic_steps[-1]['forces'])
+        final_forces = np.asarray(self.ionic_steps[-1]['forces'], dtype=np.float64)
 
         # Get selective dynamics info if available
         selective_dynamics: Sequence[Sequence[bool]] | None = None
@@ -724,16 +725,16 @@ class Outcar(VasplogMixin, pmgOutcar):
         return dct
 
     @property
-    def final_forces(self) -> np.ndarray | None:
+    def final_forces(self) -> NDArray[np.float64] | None:
         """Force vectors from the final ionic step.
 
         Parses the last ``TOTAL-FORCE`` table from the OUTCAR and
         returns one force vector per atom.
 
         Returns:
-            np.ndarray | None: Array of shape ``(n_atoms, 3)`` with
-            forces in eV/Angstrom, or ``None`` when the table is
-            missing or cannot be parsed.
+            Float64 array of shape ``(n_atoms, 3)`` with forces in
+            eV/Angstrom, or ``None`` when the table is missing or
+            cannot be parsed.
         """
         try:
             table = cast(list[list[float]], self.read_table_pattern(
@@ -746,7 +747,7 @@ class Outcar(VasplogMixin, pmgOutcar):
                 postprocess=float,
                 last_one_only=True,
             ))
-            return np.array(table) if table else None
+            return np.asarray(table, dtype=np.float64) if table else None
         except (IndexError, OSError, ValueError):
             return None
 

@@ -348,7 +348,7 @@ def analyze(args: Namespace) -> int:
 
     file_groups: dict[str, int] = {}
     if not args.nogroup:
-        incars = []
+        incars: list[Incar] = []
         for _, vaspdir in vaspdirs.items():
             incar = vaspdir['INCAR']
             if incar is None:
@@ -390,7 +390,7 @@ def analyze(args: Namespace) -> int:
             sys.stdout.write(json + "\n")
         else:  # orgtbl
             print(tabulate(
-                df, headers=df.columns.to_list(),
+                df, headers=list(all_data),
                 tablefmt="orgtbl", showindex=False))
 
     return 0
