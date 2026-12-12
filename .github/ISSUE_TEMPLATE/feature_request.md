@@ -1,7 +1,7 @@
 ---
 name: Feature request
 about: Suggest an idea
-title: "[FR]"
+title: "[FR] "
 labels: ''
 assignees: ''
 
