@@ -1,50 +1,31 @@
 # Features
 
-This page names the recurring manual tasks the package helps to
-automate. If you recognize them, you know what to reach for.
+A VASP calculation can converge to a structure that is physically
+implausible or inconsistent with what you intended to simulate.
+MatRiFFlow can scan thousands of calculations and flag potential
+anomalies for review. It works with existing outputs from your own
+scripts or workflow manager.
 
-## Automatic VASP input setup
+## Spot anomalies even in converged runs
 
-You start from a Materials Project id, a CIF you already have, or a
-formula, and you want a sane VASP directory. `mrf create` produces it;
-`mrf derive` produces the variant (functional, k-point density, strain,
-supercell, NEB, pseudopotential, constraints) as a new directory instead
-of a hand edit.
+[`mrf status`](cli.md#mrf-status) reports diagnostic warnings alongside
+job status and convergence. These include warnings about large atomic
+displacements and changes in symmetry. See
+[Monitor](quickstart.md#7-monitor) in the Quickstart.
 
-See [mrf create](cli.md#mrf-create) and [mrf derive](cli.md#mrf-derive) for the full command reference.
+## Compare results across many calculations
 
-## One-command VASP submission
+[`mrf analyze`](cli.md#mrf-analyze) summarizes energies, forces, and
+structural changes across a VASP directory tree. It groups calculations
+by INCAR settings and labels unreliable or unconverged energies instead
+of displaying a number. Use [`mrf diff`](cli.md#mrf-diff) to see which
+INCAR settings differ or which runs relaxed to the same structure.
 
-Every cluster wants its own sbatch script, module loads, and queue
-guesses. `gorun` encodes these once in a config, picks the
-earliest-finishing queue, backs up the previous run, checks convergence,
-and regenerates POTCAR. The same `gorun` submits MACE fine-tuning or
-an arbitrary GPU-dependent scripts.
+## Experiment with existing calculations
 
-See [gorun](gorun.md) for the submission reference.
+Use [`mrf derive`](cli.md#mrf-derive) to try a different setup without
+rebuilding the inputs from scratch. The original run stays intact, so
+you can use it as a baseline.
 
-## Detect convergence and anomalies in running/finished calculations
-
-grep-ping OUTCARs does not scale. `mrf status` collapses running /
-converged / warning states across a tree and flags suspicious structural
-changes (large displacement, symmetry change, stress / force anomalies)
-for a human look.
-
-See [mrf status](cli.md#mrf-status).
-
-## Overview for many (even thousands) calculations
-
-`mrf analyze` reports energy, %vol, displacement, lattice changes, and
-max force across a tree, grouped by identical INCAR settings, and cached
-so re-running is fast.
-
-See [mrf analyze](cli.md#mrf-analyze).
-
-## Comparing runs
-
-Two energies can look fine while differing in functional, POTCAR, ENCUT,
-k-points, or constraints. `mrf analyze` groups by settings, `mrf diff`
-shows where INCARs or structures differ, and energies judged unreliable
-are masked rather than silently used.
-
-See [mrf analyze](cli.md#mrf-analyze) and [mrf diff](cli.md#mrf-diff).
+[`mrf create`](cli.md#mrf-create) generates VASP inputs from a starting
+structure. [`mrf run`](gorun.md) submits VASP jobs to Slurm.
