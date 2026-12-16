@@ -1380,7 +1380,8 @@ def _hull_get_entries_from_pickle(
         print(f"Filter applied: {n_before} -> {len(df)} structures retained")
 
     entries: list[ComputedStructureEntry] = []
-    has_id_column = id_column is not None and id_column in df.columns
+    if id_column is not None and id_column not in df.columns:
+        id_column = None
     for idx, row in df.iterrows():
         atoms = require_type(row[structure_column], Atoms)
         total_energy = require_type(row[energy_column], float)
@@ -1390,7 +1391,7 @@ def _hull_get_entries_from_pickle(
         entry = ComputedStructureEntry(structure, total_energy)
         entry.data["volume"] = structure.volume
         entry.data["formula"] = structure.composition.formula
-        entry.data["ID"] = str(row[id_column]) if has_id_column else str(idx)
+        entry.data["ID"] = str(row[id_column] if id_column is not None else idx)
         entries.append(entry)
 
     print(f"Read {len(entries)} structures from pickle file {path}")
@@ -1509,9 +1510,10 @@ def hull(args: Namespace) -> int:
     print(f"Using {ion_entry.composition.reduced_formula} as ion reference "
           f"(energy={ion_entry.energy_per_atom:.4f} eV/atom)")
 
-    if args.entropy:
-        assert df is not None and isinstance(df, pd.DataFrame)
-        df['c'] = (df['x'] + 1) / 2
+    if df is not None:
+        concentrations = (np.asarray(df['x'], dtype=np.float64) + 1) / 2
+        energies = np.asarray(df['E'], dtype=np.float64)
+        free_energies = np.asarray(df['F'], dtype=np.float64)
         for entry in entries:
             atomic_fraction = entry.composition.get_atomic_fraction(args.ion)
             if np.isclose(atomic_fraction, 1):
@@ -1519,14 +1521,12 @@ def hull(args: Namespace) -> int:
                 # the emc2 table maps a finite host concentration only.
                 continue
             c = 2 * atomic_fraction / (1 - atomic_fraction)
-            concentration_diff = require_type((df['c'] - c).abs(), pd.Series)
-            closest_idx = concentration_diff.idxmin()
-            closest_row = require_type(df.loc[closest_idx], pd.Series)
-            closest_concentration = np.float64(closest_row.at['c'])
+            closest_idx = np.nanargmin(np.abs(concentrations - c))
+            closest_concentration = concentrations[closest_idx]
             diff = np.abs(closest_concentration - c)
             if diff > 0.02:
                 print(f'Warning: assigning entropy for concentration diff: {diff}')
-            ts = np.float64(closest_row.at['E'] - closest_row.at['F'])
+            ts = energies[closest_idx] - free_energies[closest_idx]
             entry.correction = -ts / (closest_concentration + 2) * entry.composition.num_atoms
 
     if np.isclose(temperature, 0) or not args.entropy_vibrational:

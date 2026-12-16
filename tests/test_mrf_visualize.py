@@ -331,16 +331,19 @@ def test_hull_get_entries_from_pickle_filter(tmp_path) -> None:
     assert entries[0].composition.reduced_formula == "C"
 
 
-def test_hull_get_entries_from_pickle_index_fallback(tmp_path) -> None:
-    """A missing id column falls back to the DataFrame index."""
+@pytest.mark.parametrize('id_column', [None, 'missing'])
+def test_hull_get_entries_from_pickle_index_fallback(tmp_path, id_column) -> None:
+    """A disabled or missing ID column uses the row label, not its position."""
     atoms = Atoms("Li", positions=[[0, 0, 0]], cell=[3, 3, 3], pbc=True)
-    df = pd.DataFrame({"structure": [atoms], "total_energy": [-5.0]})
+    df = pd.DataFrame(
+        {'structure': [atoms], 'total_energy': [-5.0], 'fold_id': [7]},
+        index=['sample-A'])
     path = tmp_path / "db.pkl"
     df.to_pickle(path)
 
-    entries = mrf_visualize._hull_get_entries_from_pickle(path)
+    entries = mrf_visualize._hull_get_entries_from_pickle(path, id_column=id_column)
 
-    assert entries[0].data["ID"] == "0"
+    assert entries[0].data["ID"] == "sample-A"
 
 
 class _FakeVaspDir:
@@ -689,7 +692,7 @@ def test_hull_extra_dirs_add_valid_and_skip_invalid(
 
 def _write_emc2(path: Path, temperature: float) -> None:
     """Write a minimal emc2 table with constant temperature."""
-    rows = [(c, -1.0 - 2.0 * c, -0.9 - 2.0 * c) for c in (0.0, 0.5, 1.0)]
+    rows = [(c, -1.0 - 2.0 * c, -1.1 - 2.1 * c) for c in (1.0, 0.0, 0.5)]
     path.write_text("".join(
         f"{temperature}\t0\t{e}\t{x}\t{f}\n"
         for (x, e, f) in [(2 * c - 1, e, f) for c, e, f in rows]))
@@ -704,7 +707,8 @@ def test_hull_entropy_adjustments(
         monkeypatch, tmp_path, capsys, temperature, vibrational) -> None:
     """--entropy and --entropy_vibrational both reach PhaseDiagram."""
     monkeypatch.chdir(tmp_path)
-    _patch_hull_entries(monkeypatch, _hull_entries())
+    entries = _hull_entries()
+    _patch_hull_entries(monkeypatch, entries)
     entropy_file = tmp_path / "emc2.txt"
     _write_emc2(entropy_file, temperature)
     argv = [str(tmp_path), "hull", "--entropy", str(entropy_file)]
@@ -714,6 +718,10 @@ def test_hull_entropy_adjustments(
 
     assert mrf_visualize.hull(args) == 0
 
+    if not vibrational:
+        # LiC6 maps to c=1/3, nearest to c=0.5 where E-F is 0.15 eV.
+        assert entries[1].correction == pytest.approx(-0.15 * 7 / 2.5)
+        assert entries[-1].correction == 0  # Pure Li has no host.
     assert f"Adding entropy adjustments for T={temperature}" in \
         capsys.readouterr().out
     assert (tmp_path / "formation_en.png").is_file()
