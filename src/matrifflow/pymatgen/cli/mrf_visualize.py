@@ -298,6 +298,15 @@ def _atat_read_fit(path: Path) -> pd.DataFrame:
                'weight', 'index'])
 
 
+def _atat_energy(data: pd.DataFrame, index: int) -> float:
+    """Return the first energy for structure INDEX, including NaN.
+
+    Raises:
+        IndexError: No row matches INDEX.
+    """
+    return float(data.loc[data['index'] == index, 'energy'].iloc[0])
+
+
 def _atat_read_clusters(path: Path) -> pd.DataFrame:
     """Read clusters.out and eci.out files and return a DataFrame with cluster data."""
     cluster_sizes = []
@@ -566,7 +575,7 @@ def _atat_plot_calculated_energies(
                     map(int, df['index']),
                     map(float, df['concentration']),
                     map(float, df['energy'])):
-                orig_energy = float(fit.loc[fit['index'] == index, 'energy'].iloc[0])
+                orig_energy = _atat_energy(fit, index)
                 if np.isclose(energy, orig_energy, atol=df.threshold):
                     continue
                 concentrations.append(concentration)
@@ -691,10 +700,10 @@ def _atat_1(
         a, b = conc_range
         e0_index = int(gs.iloc[(gs['concentration'] - a).abs().argsort()[:1]]
                        .iloc[0]['index'])
-        e0 = float(fit.loc[fit['index'] == e0_index, 'energy'].values[0])
+        e0 = _atat_energy(fit, e0_index)
         e1_index = int(gs.iloc[(gs['concentration'] - b).abs().argsort()[:1]]
                        .iloc[0]['index'])
-        e1 = float(fit.loc[fit['index'] == e1_index, 'energy'].values[0])
+        e1 = _atat_energy(fit, e1_index)
 
     extra = []
     if extra_dirs is not None:
@@ -728,8 +737,8 @@ def _atat_1(
                     continue
                 try:
                     if hasattr(data, 'name'):
-                        e0_here = float(data.loc[data['index'] == e0_index, 'energy'].values[0])
-                        e1_here = float(data.loc[data['index'] == e1_index, 'energy'].values[0])
+                        e0_here = _atat_energy(data, e0_index)
+                        e1_here = _atat_energy(data, e1_index)
                     else:
                         e0_here = e0
                         e1_here = e1

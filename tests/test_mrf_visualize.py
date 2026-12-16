@@ -30,6 +30,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 
 import matplotlib
@@ -151,6 +152,25 @@ def test_atat_read_fit_columns(tmp_path) -> None:
     assert list(df.columns) == [
         "concentration", "energy", "fitted energy", "energy delta", "weight", "index"]
     assert df["energy delta"].tolist() == [0.05, 0.1, 0.2]
+
+
+def test_atat_energy_first_match(tmp_path: Path) -> None:
+    """Use the first reference row even when its energy is missing."""
+    (tmp_path / 'fit.out').write_text(
+        '0.0 -3 -3 0 1 7\n'
+        + '0.0 -4 -4 0 1 7\n'
+        + '1.0 NaN -2 0 1 9\n'
+        + '1.0 -2 -2 0 1 9\n',
+        encoding='utf-8')
+    fit = mrf_visualize._atat_read_fit(tmp_path)
+    assert mrf_visualize._atat_energy(fit, 7) == -3.0
+    assert math.isnan(mrf_visualize._atat_energy(fit, 9))
+
+
+def test_atat_energy_missing_row() -> None:
+    """Distinguish a missing reference row from a row with a NaN energy."""
+    with pytest.raises(IndexError):
+        mrf_visualize._atat_energy(_fit_df(), 3)
 
 
 def test_atat_read_clusters_filters_singlets(tmp_path) -> None:
