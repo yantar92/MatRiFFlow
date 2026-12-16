@@ -395,12 +395,6 @@ def _atat_read_extra(
     return df
 
 
-def _atat_plot_column(data: pd.DataFrame, name: str) -> pd.Series:
-    """Select NAME from an ATAT table with unique, flat column labels."""
-    # We are guaranteed to have pd.Series here.
-    return cast(pd.Series, data[name])
-
-
 def _atat_plot_clusters(
         ax: Axes,
         clusters: pd.DataFrame) -> None:
@@ -419,12 +413,8 @@ def _atat_plot_clusters(
     ax.set_xticklabels(xticklabels)
 
     ax.set_xlim(-5, 60)
-    cluster_size = _atat_plot_column(clusters, 'cluster_size')
-    diameter = _atat_plot_column(clusters, 'cluster_diameter')
-    # This is guaranteed at runtime.
-    # Doing this using typed Pandas ops would be less readable.
-    x = cast(pd.Series, (cluster_size - 2) * 20 + diameter)
-    ax.scatter(x, _atat_plot_column(clusters, 'eci_weight'))
+    x = (clusters['cluster_size'] - 2) * 20 + clusters['cluster_diameter']
+    ax.scatter(x, clusters['eci_weight'])
 
 
 def _atat_plot_fitted_energies(
@@ -446,17 +436,17 @@ def _atat_plot_fitted_energies(
         ax.set_ylim(erange[0], erange[1])
 
     ax.plot(
-        _atat_plot_column(predstr, 'concentration'), _atat_plot_column(predstr, 'predicted energy'),
+        predstr['concentration'], predstr['predicted energy'],
         'o', label='predicted')
     ax.plot(
-        _atat_plot_column(fit, 'concentration'), _atat_plot_column(fit, 'fitted energy'),
+        fit['concentration'], fit['fitted energy'],
         'o', label='known str')
     ax.plot(
-        _atat_plot_column(gs, 'concentration'), _atat_plot_column(gs, 'fitted energy'),
+        gs['concentration'], gs['fitted energy'],
         'o-', fillstyle='none',
         label='fitted gs', color='black')
     ax.plot(
-        _atat_plot_column(newgs, 'concentration'), _atat_plot_column(newgs, 'predicted energy'),
+        newgs['concentration'], newgs['predicted energy'],
         's', fillstyle='none', label='predicted gs', color='red')
     ax.legend()
 
@@ -476,9 +466,9 @@ def _atat_plot_calc_vs_fit_energies(
     if erange:
         ax.set_ylim(erange[0], erange[1])
 
-    concentration = _atat_plot_column(fit, 'concentration')
-    ax.plot(concentration, _atat_plot_column(fit, 'energy'), 'P', label='calculated')
-    ax.plot(concentration, _atat_plot_column(fit, 'fitted energy'), 'o', label='fitted')
+    concentration = fit['concentration']
+    ax.plot(concentration, fit['energy'], 'P', label='calculated')
+    ax.plot(concentration, fit['fitted energy'], 'o', label='fitted')
     ax.legend()
 
 
@@ -519,12 +509,12 @@ def _atat_plot_residuals(
     else:
         ax.set_xlabel('Concentration')
         ax.set_ylabel('Energy per reference cell, eV')
-    displ = np.array(_atat_plot_column(fit, 'sublattice deviation'), dtype=float)
+    displ = np.array(fit['sublattice deviation'], dtype=float)
     cmap = __blue_orrd_cmap(
         np.nanmin(displ), np.nanmax(displ),
         color=ax._get_lines.get_next_color())  # pyright: ignore[reportAttributeAccessIssue]
-    x = _atat_plot_column(fit, 'energy' if classic_residuals else 'concentration')
-    y = _atat_plot_column(fit, 'fitted energy' if classic_residuals else 'energy delta')
+    x = fit['energy' if classic_residuals else 'concentration']
+    y = fit['fitted energy' if classic_residuals else 'energy delta']
     sc = ax.scatter(
         x, y, c=displ, cmap=cmap, norm=Normalize(np.nanmin(displ), np.nanmax(displ)),
         marker='o', label='data')
@@ -557,12 +547,12 @@ def _atat_plot_calculated_energies(
     if erange:
         ax.set_ylim(erange[0], erange[1])
 
-    displ = np.array(_atat_plot_column(fit, 'sublattice deviation'), dtype=float)
+    displ = np.array(fit['sublattice deviation'], dtype=float)
     cmap = __blue_orrd_cmap(
         np.nanmin(displ), np.nanmax(displ),
         color=ax._get_lines.get_next_color())  # pyright: ignore[reportAttributeAccessIssue]
     sc = ax.scatter(
-        _atat_plot_column(fit, 'concentration'), _atat_plot_column(fit, 'energy'),
+        fit['concentration'], fit['energy'],
         c=displ, cmap=cmap, norm=Normalize(np.nanmin(displ), np.nanmax(displ)),
         marker='P', label='known str')
     if cmap is not None:
@@ -585,7 +575,7 @@ def _atat_plot_calculated_energies(
                 ax.plot(concentrations, energies,
                         's', fillstyle='none', label=df.name)
     ax.plot(
-        _atat_plot_column(gs, 'concentration'), _atat_plot_column(gs, 'energy'),
+        gs['concentration'], gs['energy'],
         'o-', fillstyle='none', color='black',
         label='calculated gs')
     error_groups: dict[str, list[tuple[float, float]]] = {}
@@ -615,10 +605,10 @@ def _atat_plot_sublattice_deviation(
     ax.set_xlabel('Concentration')
     ax.set_ylabel('Displacement per moved atom, Å')
     ax.plot(
-        _atat_plot_column(fit, 'concentration'), _atat_plot_column(fit, 'sublattice deviation'),
+        fit['concentration'], fit['sublattice deviation'],
         'o', label='all')
     ax.plot(
-        _atat_plot_column(gs, 'concentration'), _atat_plot_column(gs, 'sublattice deviation'),
+        gs['concentration'], gs['sublattice deviation'],
         'o', label='gs')
     ax.legend()
 

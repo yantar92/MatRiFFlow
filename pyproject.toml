@@ -46,7 +46,7 @@ dependencies = [
 homepage = "https://yantar92.github.io/MatRiFFlow/"
 
 [project.optional-dependencies]
-dev = ["pyright"]
+dev = ["pandas-stubs", "pyright"]
 test = ["pytest", "pytest-cov"]
 docs = [
     "sphinx>=7.0",
