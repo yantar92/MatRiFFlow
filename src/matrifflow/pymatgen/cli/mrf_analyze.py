@@ -390,7 +390,7 @@ def analyze(args: Namespace) -> int:
             sys.stdout.write(json + "\n")
         else:  # orgtbl
             print(tabulate(
-                df, headers=list(all_data),
+                df.to_numpy(), headers=list(all_data),
                 tablefmt="orgtbl", showindex=False))
 
     return 0

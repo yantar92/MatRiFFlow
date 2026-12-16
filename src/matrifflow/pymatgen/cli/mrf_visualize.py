@@ -208,6 +208,10 @@ def selective_dynamics(args: Namespace) -> None:
                       + f"Saved selective_dynamics to {cif_name}")
 
 
+# Absolute tolerance in eV per reference cell for overlapping ATAT energy points.
+_EXTRA_ENERGY_THRESHOLD = 0.001
+
+
 def atat_add_args(parser: argparse.ArgumentParser) -> None:
     """Setup parser arguments for ATAT visualization.
 
@@ -226,9 +230,9 @@ def atat_add_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--plot_extra_threshold",
         help="Minimal energy difference for --plot_extra data to appear on the plot. "
-        "(default: 0.001eV/reference cell)",
+        "(default: %(default)s eV/reference cell)",
         type=float,
-        default=0.001
+        default=_EXTRA_ENERGY_THRESHOLD
     )
     parser.add_argument(
         "--cmin",
@@ -361,7 +365,6 @@ def _atat_read_extra(
     Only consider structure indices from FIT + "1" folder containing
     reference structure for energy normalization.
     Return dataframe with 'concentration', 'energy', and 'index' fields.
-    The dataframe name will be set to PATH.
     Energy is calculated from XXX/energy file contants, normalized by XXX/str.out
     structure size vs. REF_STRUCTURE_LEN reference size.  The energy is then adjusted
     for convex hull according to "0" and "1" energies.
@@ -395,13 +398,11 @@ def _atat_read_extra(
         concentrations.append(concentration)
         indices.append(index)
         energies.append(energy)
-    df = pd.DataFrame({
+    return pd.DataFrame({
         'concentration': concentrations,
         'energy': energies,
         'index': indices
     })
-    df.name = str(path)
-    return df
 
 
 def _atat_plot_clusters(
@@ -539,11 +540,15 @@ def _atat_plot_calculated_energies(
         predstr: pd.DataFrame,
         gs: pd.DataFrame,
         fit: pd.DataFrame,
-        extra: list[pd.DataFrame] | None = None,
+        *,
+        extra: list[tuple[str, pd.DataFrame]] | None = None,
+        extra_threshold: float = _EXTRA_ENERGY_THRESHOLD,
         c_range: tuple[float, float] = (0.0, 1.0),
-        erange: tuple[float, float] | None = None,
-) -> None:
-    """Plot Fitted energies at AX axis.
+        erange: tuple[float, float] | None = None) -> None:
+    """Plot calculated energies and ground states on AX.
+
+    EXTRA pairs each directory label with its energy table. Omit points
+    matching FIT within the absolute tolerance EXTRA_THRESHOLD (eV per cell).
     """
     erred = require_type(
         predstr[predstr['status'].str.contains('e') & ~predstr['status'].str.contains('b')],
@@ -568,7 +573,7 @@ def _atat_plot_calculated_energies(
         plt.colorbar(
             sc, ax=ax, label='Sublattice deviation per displaced atom, Å')
     if extra is not None:
-        for df in extra:
+        for name, df in extra:
             concentrations = []
             energies = []
             for index, concentration, energy in zip(
@@ -576,13 +581,13 @@ def _atat_plot_calculated_energies(
                     map(float, df['concentration']),
                     map(float, df['energy'])):
                 orig_energy = _atat_energy(fit, index)
-                if np.isclose(energy, orig_energy, atol=df.threshold):
+                if np.isclose(energy, orig_energy, atol=extra_threshold):
                     continue
                 concentrations.append(concentration)
                 energies.append(energy)
             if len(concentrations) > 0:
                 ax.plot(concentrations, energies,
-                        's', fillstyle='none', label=df.name)
+                        's', fillstyle='none', label=name)
     ax.plot(
         gs['concentration'], gs['energy'],
         'o-', fillstyle='none', color='black',
@@ -625,7 +630,7 @@ def _atat_plot_sublattice_deviation(
 def _atat_1(
         wdir: str,
         extra_dirs: list[str] | None = None,
-        extra_dirs_threshold: float = 0.001,
+        extra_dirs_threshold: float = _EXTRA_ENERGY_THRESHOLD,
         cmin: float | None = None,
         cmax: float | None = None,
         erange: tuple[float, float] | None = None,
@@ -705,12 +710,12 @@ def _atat_1(
                        .iloc[0]['index'])
         e1 = _atat_energy(fit, e1_index)
 
-    extra = []
+    extra: list[tuple[str, pd.DataFrame]] = []
     if extra_dirs is not None:
-        ref_structure_len = len(Structure.from_file(Path('1/str.out')))
-        ref_structure_len /= ref_structure_mult
-        extra = [_atat_read_extra(fit, Path(extra_dir), e0_atat, e1_atat, int(ref_structure_len))
-                 for extra_dir in extra_dirs]
+        ref_structure_len = int(len(Structure.from_file(Path('1/str.out'))) / ref_structure_mult)
+        for path in map(Path, extra_dirs):
+            df = _atat_read_extra(fit, path, e0_atat, e1_atat, ref_structure_len)
+            extra.append((str(path), df))
 
     # Re-scale energies
     if not conc_range == (0.0, 1.0):
@@ -731,30 +736,21 @@ def _atat_1(
                 * (e1_here - e0_here) / (conc_range[1] - conc_range[0])
             )
 
-        for data in [predstr, fit, gs] + extra:
+        for name, data in [(None, predstr), (None, fit), (None, gs), *extra]:
+            e0_here, e1_here = e0, e1
+            if name is not None:
+                try:
+                    e0_here, e1_here = _atat_energy(data, e0_index), _atat_energy(data, e1_index)
+                except IndexError:
+                    warnings.warn(f"Missing reference energy in extra folder {name}")
             for field in ['energy', 'predicted energy', 'fitted energy']:
                 if field not in data:
                     continue
-                try:
-                    if hasattr(data, 'name'):
-                        e0_here = _atat_energy(data, e0_index)
-                        e1_here = _atat_energy(data, e1_index)
-                    else:
-                        e0_here = e0
-                        e1_here = e1
-                except Exception:
-                    warnings.warn(
-                        f"Missing reference energy in extra folder {data.name}"
-                    )
-                    e0_here = e0
-                    e1_here = e1
                 data[field] = data.apply(
                     rescale_energy, axis=1, field=field, e0_here=e0_here, e1_here=e1_here)
 
-    for df in extra:
-        df.threshold = extra_dirs_threshold
-        filename = str(df.name).replace('/', '') + ".out"
-        filename = Path(wdir) / filename
+    for name, df in extra:
+        filename = Path(wdir) / (name.replace('/', '') + '.out')
         logger.info("Saving extra energy points to %s", filename)
         df.sort_values('concentration').to_csv(
             filename, sep=' ', index=False)
@@ -836,7 +832,9 @@ def _atat_1(
     fig.suptitle(global_title)
 
     _atat_plot_fitted_energies(axs[1, 0], predstr, gs, fit, conc_range, erange)
-    _atat_plot_calculated_energies(axs[0, 0], predstr, gs, fit, extra, conc_range, erange)
+    _atat_plot_calculated_energies(
+        axs[0, 0], predstr, gs, fit, extra=extra, extra_threshold=extra_dirs_threshold,
+        c_range=conc_range, erange=erange)
     _atat_plot_calc_vs_fit_energies(axs[2, 0], fit, conc_range, erange)
     _atat_plot_residuals(axs[0, 1], cve, fit, classic_residuals)
     _atat_plot_sublattice_deviation(axs[1, 1], gs, fit)
