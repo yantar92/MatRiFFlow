@@ -258,19 +258,18 @@ def get_matched_structure(
 
     matched = np.full(len(end_coords), False)
 
-    result_sites = []
+    result_sites: list[PeriodicSite] = []
 
     already_matched = True
     # Assign the closest site with the same species
     for idx, row in enumerate(dist_matrix):
         ind = np.argsort(row)
         found_mapping = False
+        matched_idx: np.intp
         for matched_idx in ind:
             if not matched[matched_idx] \
                and ((not match_species)
-                    # FIXME: Pymatgen type definition needs to be fixed
-                    or reference_struct[idx].species
-                    == cast(PeriodicSite, target_struct[matched_idx]).species):
+                    or reference_struct[idx].species == target_struct[matched_idx].species):
                 matched[matched_idx] = True
                 result_sites.append(target_struct[matched_idx])
                 found_mapping = True

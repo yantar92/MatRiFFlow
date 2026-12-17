@@ -44,7 +44,7 @@ from matplotlib.colors import ListedColormap, Normalize, to_rgba
 from matplotlib.font_manager import FontProperties
 from matplotlib.lines import Line2D
 import numpy as np
-from pymatgen.core import Element, Composition
+from pymatgen.core import Element, Composition, Structure as pmgStructure
 from pymatgen.io.ase import AseAtomsAdaptor, Atoms
 from pymatgen.entries.computed_entries import (
     ComputedEntry,
@@ -165,7 +165,7 @@ def neb(args: Namespace) -> int:
             continue
         neb_dirs = vaspdir.neb_dirs()
         assert neb_dirs is not None
-        neb_structures = []
+        neb_structures: list[pmgStructure] = []
         for imagedir in neb_dirs:
             structure = imagedir.final_structure or imagedir.initial_structure
             assert structure is not None
@@ -313,9 +313,9 @@ def _atat_energy(data: pd.DataFrame, index: int) -> float:
 
 def _atat_read_clusters(path: Path) -> pd.DataFrame:
     """Read clusters.out and eci.out files and return a DataFrame with cluster data."""
-    cluster_sizes = []
-    cluster_diams = []
-    eci_weights = []
+    cluster_sizes: list[int] = []
+    cluster_diams: list[float] = []
+    eci_weights: list[float] = []
 
     with open(path / 'clusters.out', 'r', encoding='utf-8') as clusters, \
          open(path / 'eci.out', 'r', encoding='utf-8') as eci:
@@ -371,9 +371,9 @@ def _atat_read_extra(
     When "0" or "1" is not available, e0 and e1 energies (presumably
     from ref_energy.out) are used.
     """
-    concentrations = []
-    energies = []
-    indices = []
+    concentrations: list[float] = []
+    energies: list[float] = []
+    indices: list[int] = []
     e0_file = Path(path) / "0" / "energy"
     e1_file = Path(path) / "1" / "energy"
     if e0_file.is_file() and e1_file.is_file():
@@ -574,8 +574,8 @@ def _atat_plot_calculated_energies(
             sc, ax=ax, label='Sublattice deviation per displaced atom, Å')
     if extra is not None:
         for name, df in extra:
-            concentrations = []
-            energies = []
+            concentrations: list[float] = []
+            energies: list[float] = []
             for index, concentration, energy in zip(
                     map(int, df['index']),
                     map(float, df['concentration']),
@@ -1163,7 +1163,7 @@ def _hull_plot_custom_phase_diagram(
         df.to_csv(gs_data_file, index=False, sep=' ')
     print(f"GS energies saved to {gs_data_file}")
     if all_entries:
-        min_entries = []
+        min_entries: list[dict[str, str | float]] = []
         for _, group_iter in itertools.groupby(
                 all_entries,
                 key=lambda e: e.composition.reduced_composition):

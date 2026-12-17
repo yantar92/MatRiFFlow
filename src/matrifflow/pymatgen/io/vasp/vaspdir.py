@@ -1193,10 +1193,11 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
         selective_dynamics = self._selective_dynamics()
         if selective_dynamics is None:
             return float(np.max(np.linalg.norm(forces, axis=1)))
-        magnitudes = []
+        magnitudes: list[np.float64] = []
+        force: NDArray[np.float64]
         for i, force in enumerate(forces):
-            mask = selective_dynamics[i] if i < len(selective_dynamics)\
-                else np.ones(3, dtype=bool)
+            mask: NDArray[np.bool_] = selective_dynamics[i] if i < len(selective_dynamics)\
+                else np.ones(3, dtype=np.bool_)
             if not np.any(mask):
                 continue
             magnitudes.append(np.linalg.norm(force[mask]))
