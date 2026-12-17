@@ -40,7 +40,7 @@ import subprocess
 import sys
 from argparse import Namespace
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 import numpy as np
 from numpy.typing import NDArray
 from termcolor import colored
@@ -140,7 +140,9 @@ def run_atat_structure(
             print(colored("str.out has atoms too close to each other", "red"))
             return 1
 
-        kpts: NDArray[np.number[Any]] = np.array(inputset.kpoints.kpts[0])
+        # Kpoints.kpts normalizes each point to a tuple of one or three numbers.
+        first_kpoint = cast(tuple[int | float, ...], inputset.kpoints.kpts[0])
+        kpts: NDArray[np.number[Any]] = np.array(first_kpoint)
         if (np.any(kpts <= 3) and not np.all(kpts <= 3)
                 and kpts[kpts <= 3].size > 1):
             Path('error').touch()

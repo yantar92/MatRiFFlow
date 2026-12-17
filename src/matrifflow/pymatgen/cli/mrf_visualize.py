@@ -34,6 +34,7 @@ import warnings
 import itertools
 from pathlib import Path
 from argparse import Namespace
+from collections.abc import Callable, Mapping
 from typing import Any, cast
 from termcolor import colored
 from alive_progress import alive_it
@@ -43,6 +44,7 @@ from matplotlib.axes import Axes
 from matplotlib.colors import ListedColormap, Normalize, to_rgba
 from matplotlib.font_manager import FontProperties
 from matplotlib.lines import Line2D
+from matplotlib.typing import ColorType
 import numpy as np
 from pymatgen.core import Element, Composition, Structure as pmgStructure
 from pymatgen.io.ase import AseAtomsAdaptor, Atoms
@@ -482,10 +484,17 @@ def _atat_plot_calc_vs_fit_energies(
     ax.legend()
 
 
+def _next_line_color(ax: Axes) -> ColorType:
+    """Take the next color from AX's line cycle, as a line plot would."""
+    # Matplotlib's Axes stub omits the per-axis line cycle.
+    next_color: Callable[[], ColorType] = getattr(ax, '_get_lines').get_next_color
+    return next_color()
+
+
 def __blue_orrd_cmap(
         data_min: float,
         data_max: float,
-        color: str = 'blue',
+        color: ColorType = 'blue',
         split_val: float = 0.1) -> ListedColormap | None:
     """Return colormap with COLOR for 0..SPLIT_VAL and gradient for the rest.
     Return None when data_min == data_max.
@@ -522,7 +531,7 @@ def _atat_plot_residuals(
     displ = np.array(fit['sublattice deviation'], dtype=float)
     cmap = __blue_orrd_cmap(
         np.nanmin(displ), np.nanmax(displ),
-        color=ax._get_lines.get_next_color())  # pyright: ignore[reportAttributeAccessIssue]
+        color=_next_line_color(ax))
     x = fit['energy' if classic_residuals else 'concentration']
     y = fit['fitted energy' if classic_residuals else 'energy delta']
     sc = ax.scatter(
@@ -564,7 +573,7 @@ def _atat_plot_calculated_energies(
     displ = np.array(fit['sublattice deviation'], dtype=float)
     cmap = __blue_orrd_cmap(
         np.nanmin(displ), np.nanmax(displ),
-        color=ax._get_lines.get_next_color())  # pyright: ignore[reportAttributeAccessIssue]
+        color=_next_line_color(ax))
     sc = ax.scatter(
         fit['concentration'], fit['energy'],
         c=displ, cmap=cmap, norm=Normalize(np.nanmin(displ), np.nanmax(displ)),
@@ -1090,6 +1099,12 @@ def _hull_get_entries_recursively(
     return entries
 
 
+def _hull_entry_id(entry: ComputedEntry) -> str:
+    """Return the entry ID as text, using 'None' for a missing ID."""
+    data = cast(Mapping[str, object], entry.data)
+    return str(data.get('ID'))
+
+
 def _hull_plot_custom_phase_diagram(
         phd: PhaseDiagram,
         ax: Axes,
@@ -1122,7 +1137,7 @@ def _hull_plot_custom_phase_diagram(
     gs_data_file = 'formation_en_gs.txt'
     min_data_file = 'formation_en_min.txt'
     data: list[dict[str, str | float | None]] = [{
-        'ID': str(entry.data.get("ID")),
+        'ID': _hull_entry_id(entry),
         'Energy': entry.energy_per_atom,
         'Concentration': coords[0],
         'Formation Energy (meV/atom)': coords[1] * energy_mult,
@@ -1138,7 +1153,7 @@ def _hull_plot_custom_phase_diagram(
         and (e_separation := phd.get_phase_separation_energy(entry)) is not None
     ]
     stable_data: list[dict[str, str | float | None]] = [{
-        'ID': str(entry.data.get("ID")),
+        'ID': _hull_entry_id(entry),
         'Energy': entry.energy_per_atom,
         'Concentration': coords[0],
         'Formation Energy (meV/atom)': coords[1] * energy_mult,
@@ -1174,7 +1189,7 @@ def _hull_plot_custom_phase_diagram(
             assert e_above is not None
             assert e_separation is not None
             min_entries.append({
-                'ID': str(entry.data.get("ID")),
+                'ID': _hull_entry_id(entry),
                 "Energy": entry.energy_per_atom,
                 "Formation energy (meV/atom)": (
                     phd.get_form_energy_per_atom(entry) * energy_mult),

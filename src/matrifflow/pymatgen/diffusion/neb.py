@@ -29,7 +29,7 @@
 
 import logging
 import warnings
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from multiprocessing import Pool
 from typing import TYPE_CHECKING, TypedDict, cast
 import numpy as np
@@ -638,7 +638,7 @@ def get_neb_pairs(
     for idx, struct in enumerate(uniq_structures):
         logger.info(
             "#%d: %s",
-            idx, struct.properties['origin_path']
+            idx, cast(Mapping[str, object], struct.properties)['origin_path']
             if struct is not None
             else "ignore (duplicate)"
         )

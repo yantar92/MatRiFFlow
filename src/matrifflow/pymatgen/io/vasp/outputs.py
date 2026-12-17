@@ -176,6 +176,7 @@ class Vasprun(pmgVasprun):
             )
 
         max_force = 0
+        force: NDArray[np.float64]
         for i, force in enumerate(final_forces):
             if selective_dynamics and i < len(selective_dynamics):
                 # Only check force components in unconstrained directions

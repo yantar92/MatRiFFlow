@@ -644,11 +644,10 @@ def structure_matches(
     _known_structs: list[Structure] = [
         known for known in known_structs if known is not None]
 
-    def _warn(
-            properties: Mapping[str, object],
-            duplicate_properties: Mapping[str, object]) -> None:
-        origin_path = properties.get('origin_path')
-        duplicate_path = duplicate_properties.get('origin_path')
+    def _warn(duplicate: Structure) -> None:
+        """Warn about a matching structure, including both paths when available."""
+        origin_path = cast(Mapping[str, object], struct.properties).get('origin_path')
+        duplicate_path = cast(Mapping[str, object], duplicate.properties).get('origin_path')
         warnings.warn(
             "Duplicate structures found"
             + f" ({origin_path} and {duplicate_path})"
@@ -673,13 +672,13 @@ def structure_matches(
             for idx, is_match in enumerate(pool.imap(_worker_wrapper, tasks)):
                 if is_match:
                     if warn:
-                        _warn(struct.properties, _known_structs[idx].properties)
+                        _warn(_known_structs[idx])
                     return True
     else:
         for known in _known_structs:
             if cmp_fun(struct, known):
                 if warn:
-                    _warn(struct.properties, known.properties)
+                    _warn(known)
                 return True
     return False
 
@@ -755,14 +754,14 @@ def structure_perturb(
     counter = 0
     while True:
         structure.perturb(distance, min_distance)
-        # FIXME: cast is necessary because pymatgen does not properly define type
         if 'selective_dynamics' in orig_structure[0].properties:
             warnings.warn(
                 "Not perturbing site coordinates restricted by selective_dynamics"
             )
             for orig_site, new_site in zip(orig_structure, structure):
-                for coord_idx, move in enumerate(
-                        map(bool, orig_site.properties['selective_dynamics'])):
+                selective_dynamics = cast(
+                    Collection[bool | np.bool_], orig_site.properties['selective_dynamics'])
+                for coord_idx, move in enumerate(map(bool, selective_dynamics)):
                     if not move:
                         new_site.frac_coords[coord_idx] =\
                             orig_site.frac_coords[coord_idx]
@@ -781,7 +780,9 @@ def structure_perturb(
     return structure
 
 
-def structure_strain(structure1: Structure, structure2: Structure):
+def structure_strain(
+        structure1: Structure,
+        structure2: Structure) -> np.ndarray[tuple[int, int], np.dtype[np.float64]]:
     """Compute the engineering strain to deform structure1 into structure2.
 
     Args:

@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 _T = TypeVar('_T')
 
 
-def require_type(value: object, expected_type: type[_T]) -> _T:
+def require_type(value: Any, expected_type: type[_T]) -> _T:
     """Return VALUE narrowed to EXPECTED_TYPE without copying it.
 
     Typeguard checks nested containers, tuples, unions and mappings, with
