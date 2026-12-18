@@ -36,7 +36,7 @@ import logging
 from xml.etree.ElementTree import ParseError
 from pathlib import Path
 from dataclasses import dataclass, fields, field
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 import numpy as np
 from typing import Any, ClassVar, cast
 from pymatgen.core import Species, DummySpecies, Structure
@@ -724,12 +724,12 @@ class MRFDerivedInputSet(MRFVaspInputSet):
             # No VASP output found.  Try to ingest VASP input.
             # Resolve CONTCAR/POSCAR through _vaspdir so compressed
             # variants (CONTCAR.gz, POSCAR.gz) are found too.
-            structure_file = self._vaspdir._resolve_filename("CONTCAR")
+            structure_file = self._vaspdir.resolve_filename("CONTCAR")
             if structure_file is not None:
                 structure_file = os.path.join(self.directory, structure_file)
             else:
                 logger.debug("No VASP output found.  Reading input instead")
-                resolved = self._vaspdir._resolve_filename("POSCAR")
+                resolved = self._vaspdir.resolve_filename("POSCAR")
                 if resolved is not None:
                     structure_file = os.path.join(self.directory, resolved)
             if structure_file is not None and self.images is None:
@@ -844,6 +844,16 @@ class MRFDerivedInputSet(MRFVaspInputSet):
             potcar_table = toml.get("POTCAR")
             if isinstance(potcar_table, dict):
                 self._config_dict.setdefault("POTCAR", {}).update(potcar_table)
+
+    def override_potcar_symbols(
+            self,
+            overrides: Mapping[str, str]) -> None:
+        """Override inherited POTCAR symbols for the elements in OVERRIDES.
+
+        Each entry maps an element to its full potential name, e.g. ``{'Li': 'Li_sv'}``.
+        Other elements retain their inherited symbols or recommended defaults.
+        """
+        self._config_dict.setdefault('POTCAR', {}).update(overrides)
 
 
 @dataclass

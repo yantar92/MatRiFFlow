@@ -831,11 +831,9 @@ def potcar(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
         directory=args.input_directory,
         inherit_prev_incarpy=args.inherit_prev_incarpy,
     )
-    for element, symbol in potcar_overrides.items():
-        inputset._config_dict.setdefault('POTCAR', {})[element] = symbol
-
     output_dir_suffix = "POTCAR"
     if potcar_overrides:
+        inputset.override_potcar_symbols(potcar_overrides)
         output_dir_suffix += "." + ','.join(
             [f'{key}.{val}' for key, val in potcar_overrides.items()])
     inputset.name = output_dir_suffix

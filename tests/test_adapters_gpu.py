@@ -33,13 +33,13 @@ from pathlib import Path
 
 import pytest
 
-from matrifflow.gorun.adapters.gpu import GpuAdapter, _wrap_command
+from matrifflow.gorun.adapters.gpu import GpuAdapter, wrap_command
 from matrifflow.gorun.adapters.mace import MaceMultiheadFinetuneAdapter
 
 
 def test_wrap_command_exact_output() -> None:
     """A simple command is wrapped in the heredoc template verbatim."""
-    assert _wrap_command("echo hi") == (
+    assert wrap_command("echo hi") == (
         "${GORUN_WRAPPER:-bash} <<'EOF'\n"
         "${GORUN_INNER_SETUP:-}\n"
         "echo hi\n"
@@ -49,7 +49,7 @@ def test_wrap_command_exact_output() -> None:
 
 def test_wrap_command_multiline_command() -> None:
     """A multi-line command is placed between the setup line and EOF."""
-    assert _wrap_command("line1\nline2") == (
+    assert wrap_command("line1\nline2") == (
         "${GORUN_WRAPPER:-bash} <<'EOF'\n"
         "${GORUN_INNER_SETUP:-}\n"
         "line1\nline2\n"
@@ -59,7 +59,7 @@ def test_wrap_command_multiline_command() -> None:
 
 def test_wrap_command_empty_command() -> None:
     """An empty command still emits the wrapper and setup lines."""
-    assert _wrap_command("") == (
+    assert wrap_command("") == (
         "${GORUN_WRAPPER:-bash} <<'EOF'\n"
         "${GORUN_INNER_SETUP:-}\n"
         "\n"
@@ -88,14 +88,14 @@ def test_runfile_command_is_relative(
         tmp_path: Path, runfile_adapter: GpuAdapter, name: str, runner: str) -> None:
     """An absolute job directory must not be embedded in RUNFILE commands."""
     _touch(tmp_path, name)
-    assert runfile_adapter.generate_run_commands(tmp_path) == _wrap_command(f'{runner} {name}')
+    assert runfile_adapter.generate_run_commands(tmp_path) == wrap_command(f'{runner} {name}')
 
 
 def test_runfile_shell_precedence(tmp_path: Path, runfile_adapter: GpuAdapter) -> None:
     """The relative shell RUNFILE still takes precedence over Python."""
     _touch(tmp_path, 'RUNFILE.sh')
     _touch(tmp_path, 'RUNFILE.py')
-    assert runfile_adapter.generate_run_commands(tmp_path) == _wrap_command('bash RUNFILE.sh')
+    assert runfile_adapter.generate_run_commands(tmp_path) == wrap_command('bash RUNFILE.sh')
 
 
 @pytest.mark.parametrize('name, runner', [
@@ -108,7 +108,7 @@ def test_custom_script_command_is_relative(tmp_path: Path, name: str, runner: st
     (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
     _touch(tmp_path, name)
     adapter = GpuAdapter(script_name=name)
-    assert adapter.generate_run_commands(tmp_path) == _wrap_command(f'{runner} {name}')
+    assert adapter.generate_run_commands(tmp_path) == wrap_command(f'{runner} {name}')
 
 
 def _touch(path: Path, name: str) -> None:

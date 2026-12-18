@@ -718,7 +718,12 @@ def test_hull_entropy_adjustments(
 
     assert mrf_visualize.hull(args) == 0
 
-    if not vibrational:
+    if vibrational:
+        # At 300 K, add the SISSO term to LiC6's configurational
+        # correction and to the pure Li reference (no host).
+        assert entries[1].correction == pytest.approx(-0.53646026)
+        assert entries[-1].correction == pytest.approx(-0.13357394)
+    else:
         # LiC6 maps to c=1/3, nearest to c=0.5 where E-F is 0.15 eV.
         assert entries[1].correction == pytest.approx(-0.15 * 7 / 2.5)
         assert entries[-1].correction == 0  # Pure Li has no host.

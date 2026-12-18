@@ -33,6 +33,7 @@ import argparse
 import copy
 import dataclasses
 import os
+from pathlib import Path
 from unittest.mock import create_autospec
 
 import pytest
@@ -119,7 +120,6 @@ def _patch_inputset(monkeypatch, structure=None):
             self.name = ""
             self.prev_kpoints = None
             self.prev_incar = None
-            self._config_dict: dict = {}
             self.files_to_transfer: dict = {}
             self.written = None
             records.append(self)
@@ -343,15 +343,25 @@ def test_incar_no_parameters_warns(monkeypatch) -> None:
 ## potcar
 
 
-def test_potcar_sets_config(monkeypatch) -> None:
-    """ELEMENT:POTCAR pairs are validated and written to config."""
-    records = _patch_inputset(monkeypatch)
-    args = _ns(parameters=["Li:Li_sv", "C:C"])
-    result = mrf_derive.potcar(args)
+@pytest.mark.parametrize(('parameters', 'symbols', 'name'), [
+    (['Na:Na_sv', 'C:C'], ['Na_sv', 'C'], 'POTCAR.Na.Na_sv,C.C'),
+    (['Na:Na_sv'], ['Na_sv', 'C_h'], 'POTCAR.Na.Na_sv'),
+])
+def test_potcar_sets_config(
+        tmp_path: Path,
+        parameters: list[str],
+        symbols: list[str],
+        name: str) -> None:
+    """Explicit POTCAR choices replace only the requested inherited symbols."""
+    _make_structure().to(filename=tmp_path / 'POSCAR')
+    (tmp_path / 'INCAR.toml').write_text('[POTCAR]\nNa = "Na"\nC = "C_h"\n')
+    args = _ns(input_directory=str(tmp_path), parameters=parameters)
 
-    assert records[0]._config_dict["POTCAR"] == {"Li": "Li_sv", "C": "C"}
-    assert records[0].name == "POTCAR.Li.Li_sv,C.C"
-    assert result["inputsets"] == [records[0]]
+    with pytest.warns(UserWarning, match='without VASP output'):
+        inputset, = mrf_derive.potcar(args)['inputsets']
+
+    assert inputset.potcar_symbols == symbols
+    assert inputset.name == name
 
 
 def test_potcar_empty_warns(monkeypatch) -> None:

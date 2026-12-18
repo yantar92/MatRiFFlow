@@ -66,16 +66,9 @@ from matrifflow.pymatgen.io.vasp.inputs import Incar
 from matrifflow.pymatgen.cli.mrf_diff import print_incar_groups
 
 logger = logging.getLogger(__name__)
-console = Console()
-# rich's ``Console.is_terminal`` is not memoized: it calls ``isatty()``
-# on every access (render, options, size detection), and ``mrf status``
-# hits it ~800 times per run.  On slow terminals each ``isatty()`` can
-# cost several milliseconds, so freeze the result once after the
-# env-aware first detection (FORCE_COLOR, TTY_COMPATIBLE, jupyter, idle)
-# has run.  ``_force_terminal`` is the backing field of the
-# ``force_terminal=`` constructor argument and is checked first by the
-# property, so every later access short-circuits without a syscall.
-console._force_terminal = console.is_terminal
+# Freeze Rich's environment-aware terminal detection once. Otherwise each
+# render calls isatty() repeatedly, which can be slow on remote terminals.
+console = Console(force_terminal=Console().is_terminal)
 
 
 def custom_showwarning(

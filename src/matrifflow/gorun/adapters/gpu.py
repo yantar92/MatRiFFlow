@@ -43,7 +43,7 @@ from typing import Any
 # Wrapper helper
 # ---------------------------------------------------------------------------
 
-def _wrap_command(command: str) -> str:
+def wrap_command(command: str) -> str:
     """Wrap *command* in a heredoc passed to ``GORUN_WRAPPER``.
 
     ``${GORUN_WRAPPER:-bash}`` ensures the heredoc is always piped to
@@ -181,7 +181,7 @@ class GpuAdapter:
         so that copying sub file around or moving the containing dir
         does not affect execution.
 
-        All commands are wrapped through ``_wrap_command`` for
+        All commands are wrapped through ``wrap_command`` for
         ``GORUN_WRAPPER`` / ``GORUN_INNER_SETUP`` support.
 
         Raises ``FileNotFoundError`` when no script is found.
@@ -197,16 +197,16 @@ class GpuAdapter:
                 if self._script_name.endswith(".py")
                 else "bash"
             )
-            return _wrap_command(f"{runner} {self._script_name}")
+            return wrap_command(f"{runner} {self._script_name}")
 
         runfile_sh = path / "RUNFILE.sh"
         runfile_py = path / "RUNFILE.py"
 
         if runfile_sh.is_file():
-            return _wrap_command('bash RUNFILE.sh')
+            return wrap_command('bash RUNFILE.sh')
 
         if runfile_py.is_file():
-            return _wrap_command('python -u RUNFILE.py')
+            return wrap_command('python -u RUNFILE.py')
 
         raise FileNotFoundError(
             "No RUNFILE.sh or RUNFILE.py found in the working directory.  "

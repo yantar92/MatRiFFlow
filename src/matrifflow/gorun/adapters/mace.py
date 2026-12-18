@@ -81,7 +81,7 @@ from sklearn import model_selection
 from termcolor import colored
 
 from matrifflow.common import require_type
-from matrifflow.gorun.adapters.gpu import GpuAdapter, _wrap_command
+from matrifflow.gorun.adapters.gpu import GpuAdapter, wrap_command
 from matrifflow.gorun.core.files import maybe_regenerate
 from matrifflow.gorun.core.incar import (
     read_incar_toml,
@@ -697,7 +697,7 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
         If ``RUNFILE.sh`` or ``RUNFILE.py`` exists in *path*, its
         relative file name is used in the command instead of the
         canned stages.  ``RUNFILE.sh`` takes precedence over
-        ``RUNFILE.py``.  Both are wrapped through ``_wrap_command``,
+        ``RUNFILE.py``.  Both are wrapped through ``wrap_command``,
         so they get ``GORUN_WRAPPER`` / ``GORUN_INNER_SETUP`` support.
 
         Without a RUNFILE, the standard two-stage fine-tuning
@@ -708,10 +708,10 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
         runfile_py = path / "RUNFILE.py"
 
         if runfile_sh.is_file():
-            return _wrap_command('bash RUNFILE.sh')
+            return wrap_command('bash RUNFILE.sh')
 
         if runfile_py.is_file():
-            return _wrap_command('python -u RUNFILE.py')
+            return wrap_command('python -u RUNFILE.py')
 
         parts: list[str] = []
         if not self.no_fine_tuning_select:
@@ -722,8 +722,8 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
                 older_than=[train_xyz],
             )
             if need_select:
-                parts.append(_wrap_command(self._select_stage(path)))
-        parts.append(_wrap_command(self._train_stage(path)))
+                parts.append(wrap_command(self._select_stage(path)))
+        parts.append(wrap_command(self._train_stage(path)))
         return "\n\n".join(parts)
 
     # ------------------------------------------------------------------

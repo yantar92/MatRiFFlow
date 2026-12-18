@@ -810,7 +810,7 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
                 return filename[:-len(ext)]
         return filename
 
-    def _resolve_filename(self, item: str) -> str | None:
+    def resolve_filename(self, item: str) -> str | None:
         """Return the on-disk filename for *item*, or None.
 
         Prefers the exact name; otherwise falls back to the same name
@@ -846,7 +846,7 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
 
     def __contains__(self, item: object) -> bool:
         if isinstance(item, str) or isinstance(item, Path):
-            return self._resolve_filename(str(item)) is not None
+            return self.resolve_filename(str(item)) is not None
         return False
 
     def __len__(self):
@@ -862,7 +862,7 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
         if item in self._parsed_files:
             return self._parsed_files[item]
         path = Path(self.path)
-        filename = self._resolve_filename(item)
+        filename = self.resolve_filename(item)
         if filename is None:
             return None
         # Try the per-file cache before parsing from disk.  Only valid
@@ -1473,7 +1473,7 @@ class MRFVaspDir(Mapping[str, Any], MSONable):
         """
         path = Path(self.path)
         for name in ("OUTCAR", "vasprun.xml"):
-            filename = self._resolve_filename(name)
+            filename = self.resolve_filename(name)
             if filename is not None:
                 return (path / filename).stat().st_mtime
         return None

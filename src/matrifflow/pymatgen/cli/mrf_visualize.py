@@ -47,12 +47,8 @@ from matplotlib.lines import Line2D
 from matplotlib.typing import ColorType
 import numpy as np
 from pymatgen.core import Element, Composition, Structure as pmgStructure
+from pymatgen.entries.computed_entries import ComputedEntry, ComputedStructureEntry
 from pymatgen.io.ase import AseAtomsAdaptor, Atoms
-from pymatgen.entries.computed_entries import (
-    ComputedEntry,
-    ComputedStructureEntry,
-    GibbsComputedStructureEntry,
-)
 from pymatgen.apps.battery.insertion_battery import InsertionElectrode
 from pymatgen.apps.battery.plotter import VoltageProfilePlotter
 from pymatgen.analysis.phase_diagram import PhaseDiagram, PDPlotter
@@ -1570,14 +1566,10 @@ def hull(args: Namespace) -> int:
                 reduced_mass = entry.composition.reduced_composition.weight
             else:
                 reduced_mass = _reduced_mass(entry.composition)
-            sisso_corr = (
-                entry.composition.num_atoms
-                * GibbsComputedStructureEntry._g_delta_sisso(
-                    entry.structure.volume / len(entry.structure),
-                    reduced_mass,
-                    temperature
-                )
-            )
+            sisso_corr = entry.composition.num_atoms * _g_delta_sisso(
+                volume_per_atom=entry.structure.volume / len(entry.structure),
+                reduced_mass=reduced_mass,
+                temperature=temperature)
             print(entry.composition.get_atomic_fraction(args.ion),
                   sisso_corr / entry.composition.num_atoms)
             entry.correction += sisso_corr
@@ -1610,6 +1602,28 @@ def hull(args: Namespace) -> int:
 
     print(f"Formation energy profile saved to {output_file}")
     return 0
+
+
+def _g_delta_sisso(
+        *,
+        volume_per_atom: float,
+        reduced_mass: float,
+        temperature: float) -> float:
+    """Return the solid's vibrational correction in eV/atom.
+
+    Bartel et al. (2018), Eq. 4, doi:10.1038/s41467-018-06682-4.
+    The hull needs this term even for elemental references, before
+    subtracting reference energies to obtain formation energies.
+
+    Args:
+        volume_per_atom: Positive volume in cubic angstroms per atom.
+        reduced_mass: Mass in atomic mass units. The hull uses the atomic
+            mass for an element and twice the pairwise reduced mass for
+            a binary compound.
+        temperature: Positive absolute temperature in kelvin.
+    """
+    return (-2.48e-4 * np.log(volume_per_atom) - 8.94e-5 * reduced_mass / volume_per_atom) \
+        * temperature + 0.181 * np.log(temperature) - 0.882
 
 
 def voltage_add_args(parser: argparse.ArgumentParser) -> None:

@@ -499,8 +499,7 @@ def _status(monkeypatch, dirs, *, slurm_paths=(), **ns) -> tuple[str, int]:
         staticmethod(lambda rootpath=None, path_filter=None: dict(dirs)))
     monkeypatch.setattr(
         mrf_status, 'slurm_runningp', lambda path: path in slurm_paths)
-    console = Console(record=True, width=100)
-    console._force_terminal = False
+    console = Console(record=True, width=100, force_terminal=False)
     monkeypatch.setattr(mrf_status, 'console', console)
     args = argparse.Namespace(**{
         'dir': ['.'], 'exclude': None, 'include': None, 'nowarn': None,
@@ -724,8 +723,7 @@ def test_get_neb_summary_zero_distance_marked_red(tmp_path) -> None:
 def _real_status(monkeypatch, dirs, **ns) -> tuple[str, int]:
     """Run status() through the real read_vaspdirs (no fake vaspdirs)."""
     monkeypatch.setattr(mrf_status, 'slurm_runningp', lambda path: False)
-    console = Console(record=True, width=100)
-    console._force_terminal = False
+    console = Console(record=True, width=100, force_terminal=False)
     monkeypatch.setattr(mrf_status, 'console', console)
     args = argparse.Namespace(**{
         'dir': [str(dirs)], 'exclude': None, 'include': None, 'nowarn': None,
@@ -811,8 +809,7 @@ def test_status_live_terminal(tmp_path, monkeypatch) -> None:
         mrf_status.MRFVaspDir, 'read_vaspdirs',
         staticmethod(lambda rootpath=None, path_filter=None: {path: fake}))
     monkeypatch.setattr(mrf_status, 'slurm_runningp', lambda p: False)
-    console = Console(record=True, width=100)
-    console._force_terminal = True  # force the Live render path
+    console = Console(record=True, width=100, force_terminal=True)
     monkeypatch.setattr(mrf_status, 'console', console)
     args = argparse.Namespace(
         dir=['.'], exclude=None, include=None, nowarn=None,
