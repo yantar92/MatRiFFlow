@@ -56,7 +56,7 @@ from typing import Any, cast
 import pandas as pd
 from ase import Atoms, io as ase_io
 from ase.calculators.singlepoint import SinglePointCalculator
-from sklearn import model_selection
+from sklearn.model_selection import train_test_split
 from termcolor import colored
 
 from matrifflow.common import require_type
@@ -610,8 +610,8 @@ class MaceMultiheadFinetuneAdapter(GpuAdapter):
             val = self._read_and_clean(self.val_data_path)
         elif self.data_path:
             structures = self._read_and_clean(self.data_path)
-            split = cast(list[object], model_selection.train_test_split(
-                structures, test_size=self.split_ratio, random_state=self.seed))
+            split = train_test_split(
+                structures, test_size = self.split_ratio, random_state = self.seed)
             train, val = require_type(split, list[list[Atoms]])
         else:
             print(

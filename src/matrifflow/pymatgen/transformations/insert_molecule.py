@@ -11,12 +11,13 @@ from collections.abc import Iterable, Sequence
 from typing import Any, cast
 from multiprocessing import Pool
 import numpy as np
-from pymatgen.transformations.transformation_abc import AbstractTransformation
-from pymatgen.core import (FloatWithUnit, Structure, Molecule)
-from pymatgen.util.typing import SpeciesLike
-from pymatgen.core.periodic_table import get_el_sp
-from pymatgen.symmetry.analyzer import PointGroupAnalyzer
 from pymatgen.analysis.structure_matcher import StructureMatcher
+from pymatgen.core.periodic_table import get_el_sp
+from pymatgen.core.structure import Molecule, Structure
+from pymatgen.core.units import FloatWithUnit
+from pymatgen.symmetry.analyzer import PointGroupAnalyzer
+from pymatgen.transformations.transformation_abc import AbstractTransformation
+from pymatgen.util.typing import SpeciesLike
 from matrifflow.common import open_progress_bar, require_type
 from matrifflow.pymatgen.core.structure import reduce_supercell
 

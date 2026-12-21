@@ -93,6 +93,8 @@ source-roots=['./src']
 
 [tool.pyright]
 include = ["src"]
+# Keep src on the search path alongside the partial PEP 561 stub packages.
+extraPaths = ["src", "stubs"]
 exclude = ["**/__pycache__", "build", "**/.mypy_cache"]
 pythonPlatform = "Linux"
 typeCheckingMode = "standard"

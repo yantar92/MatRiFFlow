@@ -1,0 +1,33 @@
+# Local type stubs
+
+Pyright finds these [partial stub packages](https://typing.python.org/en/latest/spec/distributing.html#partial-stub-packages)
+through `extraPaths` in [pyproject.toml](../pyproject.toml). They are not part of
+MatRiFFlow's runtime packages. Each `py.typed` file contains `partial` so Pyright
+uses the installed library for modules without a local stub. A local `.pyi`
+replaces the corresponding module for type checking, not just individual names.
+
+## pymatgen
+
+The `pymatgen` and `pymatgen-core` distributions share a namespace. With
+pymatgen 2026.5.4 and pymatgen-core 2026.8.30, the only `py.typed` marker is
+at the namespace root. Pyright 1.1.411 resets marker lookup at namespace
+boundaries. The declaration-free `__init__.pyi` files at the root and in
+`analysis`, `ext` and `io` let Pyright recognize the marker without copying
+class definitions. Keep these files even though they declare no names.
+
+FIXME: Work with pymatgen and pymatgen-core upstream to ship `py.typed` in
+the packages each distribution owns, below the shared namespace boundaries.
+After upgrading, remove `pymatgen-stubs/` temporarily and run `pyright --warnings`
+from the repository root. Retire the workaround once Pyright recognizes the
+installed annotations without it.
+
+## scikit-learn
+
+The MACE adapter splits a list of ASE atoms objects into training and
+validation lists. The local `train_test_split` signature preserves the list
+element type. It does not describe NumPy arrays or DataFrames.
+
+When upgrading scikit-learn, compare the stub with the installed
+`sklearn.model_selection.train_test_split` signature and check the re-exports
+against `sklearn.model_selection.__all__`. The stub must keep the other public
+names visible. Remove it when upstream types preserve the list element type.

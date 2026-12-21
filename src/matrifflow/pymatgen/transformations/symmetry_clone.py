@@ -9,9 +9,11 @@
 import logging
 from typing import Any
 # from multiprocessing import Pool, cpu_count
-from pymatgen.transformations.transformation_abc import AbstractTransformation
-from pymatgen.core import (SymmOp, Structure, get_el_sp)
+from pymatgen.core.operations import SymmOp
+from pymatgen.core.periodic_table import get_el_sp
+from pymatgen.core.structure import Structure
 from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
+from pymatgen.transformations.transformation_abc import AbstractTransformation
 from pymatgen.util.typing import SpeciesLike
 from matrifflow.common import open_progress_bar
 from matrifflow.pymatgen.core.structure import structure_distance, get_matched_structure
