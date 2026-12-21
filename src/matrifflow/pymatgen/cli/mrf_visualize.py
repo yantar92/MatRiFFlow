@@ -25,15 +25,20 @@ from matplotlib.font_manager import FontProperties
 from matplotlib.lines import Line2D
 from matplotlib.typing import ColorType
 import numpy as np
-from pymatgen.core import Element, Composition, Structure as pmgStructure
+from ase import Atoms
+from pymatgen.core.composition import Composition
+from pymatgen.core.periodic_table import Element
+from pymatgen.core.structure import Structure
 from pymatgen.entries.computed_entries import ComputedEntry, ComputedStructureEntry
-from pymatgen.io.ase import AseAtomsAdaptor, Atoms
+from pymatgen.io.ase import AseAtomsAdaptor
 from pymatgen.apps.battery.insertion_battery import InsertionElectrode
 from pymatgen.apps.battery.plotter import VoltageProfilePlotter
 from pymatgen.analysis.phase_diagram import PhaseDiagram, PDPlotter
+
 from matrifflow.common import require_type
-from matrifflow.pymatgen.core.structure import MRFStructure as Structure
-from matrifflow.pymatgen.core.structure import merge_structures, structure_distance
+from matrifflow.pymatgen.core.structure import (
+    MRFStructure, merge_structures, structure_distance,
+)
 from matrifflow.pymatgen.io.vasp.vaspdir import MRFVaspDir
 from matrifflow.pymatgen.io.vasp.sets import write_selective_dynamics_summary_maybe
 import matrifflow.pymatgen.io.atat as MRFatat
@@ -142,7 +147,7 @@ def neb(args: Namespace) -> int:
             continue
         neb_dirs = vaspdir.neb_dirs()
         assert neb_dirs is not None
-        neb_structures: list[pmgStructure] = []
+        neb_structures: list[Structure] = []
         for imagedir in neb_dirs:
             structure = imagedir.final_structure or imagedir.initial_structure
             assert structure is not None
@@ -176,7 +181,7 @@ def selective_dynamics(args: Namespace) -> None:
     for parent, subdirs, files in os.walk(args.dir):
         subdirs.sort()  # this will make loop go in order
         if 'POSCAR' in files:
-            structure = Structure.from_file(os.path.join(parent, 'POSCAR'))
+            structure = MRFStructure.from_file(os.path.join(parent, 'POSCAR'))
             cif_name = 'selective_dynamics.cif'
             cif_path = os.path.join(parent, cif_name)
             if write_selective_dynamics_summary_maybe(structure, cif_path):
@@ -355,9 +360,9 @@ def _atat_read_extra(
     e1_file = Path(path) / "1" / "energy"
     if e0_file.is_file() and e1_file.is_file():
         logger.debug("Reading reference energies from %s", path)
-        e0_len = len(Structure.from_file(Path(path) / "0" / "str.out"))
+        e0_len = len(MRFStructure.from_file(Path(path) / "0" / "str.out"))
         e0 = float(e0_file.read_text(encoding='utf-8')) / (e0_len / ref_structure_len)
-        e1_len = len(Structure.from_file(Path(path) / "1" / "str.out"))
+        e1_len = len(MRFStructure.from_file(Path(path) / "1" / "str.out"))
         e1 = float(e1_file.read_text(encoding='utf-8')) / (e1_len / ref_structure_len)
     else:
         raise IOError(f"0 and 1 reference energies are not available in {path}")
@@ -369,7 +374,7 @@ def _atat_read_extra(
         if not energy_file.is_file():
             continue
         tot_energy = float(energy_file.read_text(encoding='utf-8'))
-        structure_len = len(Structure.from_file(Path(path) / str(index) / "str.out"))
+        structure_len = len(MRFStructure.from_file(Path(path) / str(index) / "str.out"))
         energy_per_cell = tot_energy / (structure_len / ref_structure_len)
         energy = energy_per_cell - concentration * e1 - (1 - concentration) * e0
         concentrations.append(concentration)
@@ -696,7 +701,7 @@ def _atat_1(
 
     extra: list[tuple[str, pd.DataFrame]] = []
     if extra_dirs is not None:
-        ref_structure_len = int(len(Structure.from_file(Path('1/str.out'))) / ref_structure_mult)
+        ref_structure_len = int(len(MRFStructure.from_file(Path('1/str.out'))) / ref_structure_mult)
         for path in map(Path, extra_dirs):
             df = _atat_read_extra(fit, path, e0_atat, e1_atat, ref_structure_len)
             extra.append((str(path), df))
@@ -744,7 +749,7 @@ def _atat_1(
 
     for idx in map(int, alive_it(fit['index'], title="Getting sublattice deviations")):
         vaspdir = MRFVaspDir(f"{idx}/ATAT")
-        sublattice = Structure.from_file(f"{idx}/str.out")
+        sublattice = MRFStructure.from_file(f"{idx}/str.out")
         if not vaspdir.converged:
             displ = np.nan
         else:

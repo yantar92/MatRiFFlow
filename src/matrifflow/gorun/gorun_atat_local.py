@@ -26,9 +26,10 @@ from termcolor import colored
 from pymatgen.io.vasp.outputs import Vasprun
 from matrifflow.pymatgen.cli.mrf_derive import atat as derive_atat
 from matrifflow.pymatgen.cli.mrf_derive import scf as derive_scf
-from matrifflow.pymatgen.core.structure import structure_is_valid2
+from matrifflow.pymatgen.core.structure import (
+    MRFStructure, structure_distance, structure_is_valid2,
+)
 import matrifflow.pymatgen.io.atat as atat
-from matrifflow.pymatgen.core.structure import MRFStructure as Structure, structure_distance
 from matrifflow.pymatgen.io.vasp.vaspdir import MRFVaspDir
 
 
@@ -151,7 +152,7 @@ def run_atat_structure(
                 Path('error').touch()
                 Path('error_strain').touch()
                 return 1
-            sublattice = Structure.from_file('str.out')
+            sublattice = MRFStructure.from_file('str.out')
             if not atat.check_sublattice_flip(str_before, str_after, sublattice):
                 print(colored(
                     "POSCAR&CONTCAR flipped sublattice configuration.", "yellow"))

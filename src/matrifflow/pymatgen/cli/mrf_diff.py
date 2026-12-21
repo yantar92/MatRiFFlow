@@ -17,7 +17,7 @@ from typing import cast
 from xml.etree.ElementTree import ParseError
 
 from pymatgen.analysis.structure_matcher import StructureMatcher
-from pymatgen.core import Structure
+from pymatgen.core.structure import Structure
 from pymatgen.io.vasp.inputs import Poscar
 from rich.console import Console
 from rich.text import Text

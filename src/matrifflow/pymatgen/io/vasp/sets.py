@@ -18,7 +18,8 @@ from dataclasses import dataclass, fields, field
 from collections.abc import Mapping, Sequence
 import numpy as np
 from typing import Any, ClassVar, cast
-from pymatgen.core import Species, DummySpecies, Structure
+from pymatgen.core.periodic_table import DummySpecies, Species
+from pymatgen.core.structure import Structure
 from pymatgen.io.vasp.sets import VaspInputSet, BadInputSetWarning
 from pymatgen.io.vasp.inputs import (
     BadPoscarWarning,

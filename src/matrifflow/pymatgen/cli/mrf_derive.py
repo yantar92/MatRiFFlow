@@ -18,9 +18,10 @@ from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
-import pymatgen.core as pmg
+from pymatgen.core.periodic_table import DummySpecie
+from pymatgen.core.sites import PeriodicSite
+from pymatgen.core.structure import Structure
 from pymatgen.io.vasp.inputs import Kpoints
-from pymatgen.core import Structure, PeriodicSite
 from matrifflow.pymatgen.core.structure import\
     get_matched_structure, merge_structures, structure_diff, \
     structure_is_valid2, structure_perturb
@@ -1081,7 +1082,7 @@ def fill(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
         prototype = prototype_run.final_structure
     else:
         # Try to load structure from file
-        prototype = pmg.Structure.from_file(args.input_directory)
+        prototype = Structure.from_file(args.input_directory)
 
     trans = SymmetryFillTransformation(prototype, ['X'])
     structures: list[Structure] = []
@@ -1100,10 +1101,10 @@ def fill(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
             for idx in idxs:
                 site = structure[idx]
                 site.properties['__species'] = site.species
-                site.species = pmg.DummySpecie('X')
+                site.species = DummySpecie('X')
             structure = trans.apply_transformation(structure)
             for site in structure:
-                if site.specie == pmg.DummySpecie('X'):
+                if site.specie == DummySpecie('X'):
                     site.species = site.properties['__species']
             structure = structure.remove_site_property('__species')
         else:
@@ -1495,7 +1496,7 @@ def neb_diffusion(args: Namespace) -> dict[str, list[MRFNEBVaspInputSet]]:
         prototype = prototype_run.final_structure
     else:
         # Try to load structure from file
-        prototype = pmg.Structure.from_file(args.input_directory)
+        prototype = Structure.from_file(args.input_directory)
 
     structures: list[Structure] = []
     for struct_path in args.diffusion_points:

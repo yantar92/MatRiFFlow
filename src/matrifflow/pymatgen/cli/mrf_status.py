@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 import cachetools.func
 import numpy as np
-from pymatgen.core import Structure
+from pymatgen.core.structure import Structure
 from termcolor import colored
 from rich.console import Console, Group
 from rich.live import Live

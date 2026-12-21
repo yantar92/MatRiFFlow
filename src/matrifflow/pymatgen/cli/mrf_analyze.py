@@ -17,7 +17,7 @@ import pandas as pd
 from alive_progress import alive_it
 from rich.console import Console
 from rich.table import Table
-from pymatgen.core import Structure
+from pymatgen.core.structure import Structure
 from matrifflow.pymatgen.io.vasp.inputs import Incar
 from matrifflow.pymatgen.core.structure import (
     get_framework_space_group,

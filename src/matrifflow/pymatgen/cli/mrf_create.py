@@ -13,6 +13,7 @@ from argparse import Namespace
 from pathlib import Path
 
 import pymatgen.core as pmg
+from pymatgen.core.structure import Molecule, Structure
 from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
 
 from matrifflow.pymatgen.io.vasp.sets import MRFStandardVaspInputSet
@@ -44,7 +45,7 @@ def add_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def create_from_mpid(mpid: str) -> pmg.Structure:
+def create_from_mpid(mpid: str) -> Structure:
     """Fetch and standardise a structure from Materials Project.
 
     Args:
@@ -69,7 +70,7 @@ def create_from_mpid(mpid: str) -> pmg.Structure:
         )
     # cast to Structure object.  from_id may return IStructure.
     try:
-        structure = pmg.Structure.from_sites(pmg.Structure.from_id(mpid))
+        structure = Structure.from_sites(Structure.from_id(mpid))
     except MPRestError as exc:
         if "status code 401" in str(exc):
             raise ValueError(
@@ -98,7 +99,7 @@ def create_from_mpid(mpid: str) -> pmg.Structure:
     return standard_structure
 
 
-def create_from_file(path: str | Path) -> pmg.Structure:
+def create_from_file(path: str | Path) -> Structure:
     """Load a structure from a file.
 
     Args:
@@ -107,7 +108,7 @@ def create_from_file(path: str | Path) -> pmg.Structure:
     Returns:
         Structure.
     """
-    structure = pmg.Structure.from_file(path)
+    structure = Structure.from_file(path)
     logger.info(
         "Loaded structure from %s:\n%s",
         path, structure
@@ -117,7 +118,7 @@ def create_from_file(path: str | Path) -> pmg.Structure:
 
 def create_from_atom_name(
         name: str, size: tuple[float, float, float] | list[float]
-) -> pmg.Structure:
+) -> Structure:
     """Create a boxed periodic structure with a single atom centred.
 
     Args:
@@ -130,9 +131,9 @@ def create_from_atom_name(
     logger.info(
         "Creating %fx%fx%f supercell for %s",
         size[0], size[1], size[2], name)
-    molecule = pmg.Molecule([name], [[0, 0, 0]])
+    molecule = Molecule([name], [[0, 0, 0]])
     # cast to Structure object.  from_id may return IStructure.
-    return pmg.Structure.from_sites(
+    return Structure.from_sites(
         molecule.get_boxed_structure(size[0], size[1], size[2]))
 
 

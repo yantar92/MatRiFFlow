@@ -16,9 +16,9 @@ from multiprocessing import Pool
 from typing import Any
 import numpy as np
 from monty.io import zopen
-from pymatgen.core import PeriodicSite, Structure
-from pymatgen.core.structure import FileFormats
 from pymatgen.analysis.structure_matcher import StructureMatcher
+from pymatgen.core.sites import PeriodicSite
+from pymatgen.core.structure import FileFormats, Structure
 from pymatgen.util import coord
 from pymatgen.util.typing import PathLike
 from typing import Literal, cast

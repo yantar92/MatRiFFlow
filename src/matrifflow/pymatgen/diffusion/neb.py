@@ -15,7 +15,7 @@ import numpy as np
 import networkx as nx
 from networkx import MultiDiGraph
 from networkx.algorithms import cycles
-from pymatgen.core import Structure
+from pymatgen.core.structure import Structure
 from matrifflow.common import open_progress_bar
 from matrifflow.pymatgen.core.structure import\
     merge_structures, structure_matches
