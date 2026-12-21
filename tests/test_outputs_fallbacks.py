@@ -1,6 +1,6 @@
-# MIT License
-# Copyright (c) 2026 Inverse Materials Design Group
-# See LICENSE in the project root for the full license text.
+# SPDX-FileCopyrightText: 2026 Inverse Materials Design Group
+# SPDX-License-Identifier: MIT
+# This file is part of MatRiFFlow.
 
 """Compatibility and incomplete-output tests for the VASP output wrappers.
 

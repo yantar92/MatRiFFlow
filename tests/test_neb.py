@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# This file is part of MatRiFFlow.
 """Tests for native NetworkX allocation of NEB diffusion graphs."""
 
 from unittest.mock import patch

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# This file is part of MatRiFFlow.
+
 """Sphinx configuration for MatRiFFlow.
 
 Generates API documentation from docstrings using automodule

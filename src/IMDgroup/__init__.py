@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# This file is part of MatRiFFlow.
+
 """Deprecated compatibility package for the MatRiFFlow rename.
 
 ``IMDgroup`` was the import package name before the project was renamed to
