@@ -284,6 +284,14 @@ def _atat_read_fit(path: Path) -> pd.DataFrame:
                'weight', 'index'])
 
 
+def _atat_nearest_index(
+        gs: pd.DataFrame,
+        concentration: float) -> int:
+    """Return the nearest ground-state structure index, breaking ties in argsort order."""
+    positions = (gs['concentration'] - concentration).abs().argsort()
+    return int(gs['index'].iloc[positions.iloc[0]])
+
+
 def _atat_energy(data: pd.DataFrame, index: int) -> float:
     """Return the first energy for structure INDEX, including NaN.
 
@@ -690,13 +698,9 @@ def _atat_1(
         e1_index = 1
         e1 = e1_atat
     else:
-        # Find nearest ground state structures to boundaries
-        a, b = conc_range
-        e0_index = int(gs.iloc[(gs['concentration'] - a).abs().argsort()[:1]]
-                       .iloc[0]['index'])
+        e0_index = _atat_nearest_index(gs, conc_range[0])
         e0 = _atat_energy(fit, e0_index)
-        e1_index = int(gs.iloc[(gs['concentration'] - b).abs().argsort()[:1]]
-                       .iloc[0]['index'])
+        e1_index = _atat_nearest_index(gs, conc_range[1])
         e1 = _atat_energy(fit, e1_index)
 
     extra: list[tuple[str, pd.DataFrame]] = []
@@ -1383,16 +1387,14 @@ def _hull_get_entries_from_pickle(
         print(f"Filter applied: {n_before} -> {len(df)} structures retained")
 
     entries: list[ComputedStructureEntry] = []
-    if id_column is not None and id_column not in df.columns:
-        id_column = None
-    for idx, row in df.iterrows():
-        atoms = require_type(row[structure_column], Atoms)
-        total_energy = require_type(row[energy_column], float)
+    ids = df[id_column] if id_column is not None and id_column in df.columns else df.index
+    for atoms_value, energy, source_id in zip(df[structure_column], df[energy_column], ids):
+        atoms = require_type(atoms_value, Atoms)
+        total_energy = require_type(energy, float)
         # Pymatgen's annotation refers to its fallback Atoms class.
         structure = AseAtomsAdaptor.get_structure(cast(Any, atoms))
 
-        source_id = str(row[id_column] if id_column is not None else idx)
-        entries.append(_visualization_entry(structure, total_energy, source_id))
+        entries.append(_visualization_entry(structure, total_energy, str(source_id)))
 
     print(f"Read {len(entries)} structures from pickle file {path}")
     return entries

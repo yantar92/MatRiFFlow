@@ -286,7 +286,7 @@ def _render_table(
             table.add_column(label, justify="right", no_wrap=True)
         else:
             table.add_column(label, justify="right", no_wrap=True)
-    for _, row in df.iterrows():
+    for row in df.itertuples(index = False, name = None):
         table.add_row(*map(str, row))
     console.print(table)
 
