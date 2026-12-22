@@ -1008,6 +1008,20 @@ def _to_subscript(text: str) -> str:
     return re.sub(r'(\d+)', r'$_{\1}$', text)
 
 
+def _visualization_entry(
+        structure: Structure,
+        energy: float,
+        source_id: str) -> ComputedStructureEntry:
+    """Build an entry from total energy in eV, retaining volume, full formula and source ID."""
+    return ComputedStructureEntry(
+        structure, energy,
+        data = {
+            'volume': structure.volume,
+            'formula': structure.composition.formula,
+            'ID': source_id,
+        })
+
+
 def _hull_get_entries_recursively(
         path: Path,
         include: str | None = None,
@@ -1058,12 +1072,8 @@ def _hull_get_entries_recursively(
                 continue
             final_structure = vaspdir.final_structure
             assert final_structure is not None
-            entry = ComputedStructureEntry(
-                final_structure, vaspdir.final_energy)
-            entry.data["volume"] = final_structure.volume
-            entry.data["formula"] = final_structure.composition.formula
-            entry.data["ID"] = vasp_path
-            entries.append(entry)
+            entries.append(_visualization_entry(
+                final_structure, vaspdir.final_energy, vasp_path))
         except Exception as e:
             print(f"Skipping {vasp_path}: {str(e)}")
             n_skipped += 1
@@ -1381,11 +1391,8 @@ def _hull_get_entries_from_pickle(
         # Pymatgen's annotation refers to its fallback Atoms class.
         structure = AseAtomsAdaptor.get_structure(cast(Any, atoms))
 
-        entry = ComputedStructureEntry(structure, total_energy)
-        entry.data["volume"] = structure.volume
-        entry.data["formula"] = structure.composition.formula
-        entry.data["ID"] = str(row[id_column] if id_column is not None else idx)
-        entries.append(entry)
+        source_id = str(row[id_column] if id_column is not None else idx)
+        entries.append(_visualization_entry(structure, total_energy, source_id))
 
     print(f"Read {len(entries)} structures from pickle file {path}")
     return entries
@@ -1440,11 +1447,8 @@ def hull(args: Namespace) -> int:
                     continue
                 final_structure = extra_vaspdir.final_structure
                 assert final_structure is not None
-                extra_entry = ComputedStructureEntry(
-                    final_structure, extra_vaspdir.final_energy)
-                extra_entry.data["volume"] = final_structure.volume
-                extra_entry.data["formula"] = final_structure.composition.formula
-                extra_entry.data["ID"] = extra_path
+                extra_entry = _visualization_entry(
+                    final_structure, extra_vaspdir.final_energy, extra_path)
                 entries.append(extra_entry)
                 print(f"Added {extra_path}: {extra_entry.energy_per_atom} eV/atom")
             except Exception as ex:
@@ -1742,11 +1746,8 @@ def voltage(args: Namespace) -> int:
                     continue
                 final_structure = extra_vaspdir.final_structure
                 assert final_structure is not None
-                extra_entry = ComputedStructureEntry(
-                    final_structure, extra_vaspdir.final_energy)
-                extra_entry.data["volume"] = final_structure.volume
-                extra_entry.data["formula"] = final_structure.composition.formula
-                extra_entry.data["ID"] = extra_path
+                extra_entry = _visualization_entry(
+                    final_structure, extra_vaspdir.final_energy, extra_path)
                 entries.append(extra_entry)
                 print(f"Added {extra_path}: {extra_entry.energy_per_atom} eV/atom")
             except Exception as ex:
