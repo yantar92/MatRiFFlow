@@ -39,10 +39,8 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Install project and dev dependencies
-        # Editable install so pyright can resolve the src-layout imports
-        # (matrifflow.*) without an explicit extraPaths setting.
-        run: pip install -e ".[dev,mace]"
+      - name: Install project and Pyright dependencies
+        run: pip install -e ".[dev,mace,test]"
 
       - name: Run pyright
         # --warnings makes the check fail (and notify) on warnings too,
