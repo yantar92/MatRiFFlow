@@ -97,7 +97,13 @@ include = ["src"]
 extraPaths = ["src", "stubs"]
 exclude = ["**/__pycache__", "build", "**/.mypy_cache"]
 pythonPlatform = "Linux"
-typeCheckingMode = "standard"
+typeCheckingMode = "strict"
+
+# FIXME: Report bare dict types for IStructure.properties, Site.properties,
+# PeriodicSite.properties and ComputedEntry.data to pymatgen upstream.
+# FIXME: Report untyped plotting arguments (*args, **kwargs) and bare
+# PathLike and IO types in pyplot.savefig to Matplotlib upstream.
+reportUnknownMemberType = false
 
 [tool.coverage.run]
 branch = true
