@@ -438,7 +438,7 @@ def strain(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
                for strainb in strainsb
                for strainc in strainsc]
 
-    outputs = []
+    outputs: list[MRFDerivedInputSet] = []
     for strn in strains:
         inputset_new = dataclasses.replace(inputset)  # copy
         inputset_new.structure =\
@@ -981,7 +981,7 @@ def insert(args: Namespace) -> dict[str, list[MRFDerivedInputSet]]:
     assert inputset.structure is not None
     structures = transformer.all_inserts(inputset.structure, limit=args.limit)
 
-    results = []
+    results: list[MRFDerivedInputSet] = []
     if args.count:
         print(len(structures))
     else:
@@ -1416,7 +1416,7 @@ def __neb_diffusion_get_inputsets(
                  for idx, (beg, end) in enumerate(pairs)]
             )
     else:
-        result = []
+        result: list[MRFNEBVaspInputSet] = []
         for idx, (beg, end) in enumerate(pairs):
             inputset = __neb_diffusion_get_inputset(
                 idx, beg, end, args, auto_nimages)

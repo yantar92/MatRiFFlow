@@ -478,12 +478,14 @@ def _make_vasp_adapter(args: argparse.Namespace) -> VaspAdapter:
             incar_mods[key] = val
 
     # Backward compat: --keep-potcar / --keep-poscar → --keep
-    if args.keep is None:
-        args.keep = []
-    if args.keep_potcar and "POTCAR" not in args.keep:
-        args.keep.append("POTCAR")
-    if args.keep_poscar and "POSCAR" not in args.keep:
-        args.keep.append("POSCAR")
+    keep: list[str] | None = args.keep
+    if keep is None:
+        keep = []
+        args.keep = keep
+    if args.keep_potcar and 'POTCAR' not in keep:
+        keep.append('POTCAR')
+    if args.keep_poscar and 'POSCAR' not in keep:
+        keep.append('POSCAR')
 
     return VaspAdapter(
         vasp_variant=args.vasp,
