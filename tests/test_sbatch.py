@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import create_autospec
 
 import pytest
 
@@ -40,7 +41,9 @@ def _config_args(config_path=None) -> SimpleNamespace:
 # --- load_config ------------------------------------------------------------
 
 
-def test_load_config_returns_none_when_missing(monkeypatch, tmp_path) -> None:
+def test_load_config_returns_none_when_missing(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """No config file on the search path returns None."""
     monkeypatch.setattr(
         sbatch_mod, "_candidate_config_paths", lambda: [str(tmp_path / "nope.toml")]
@@ -48,14 +51,16 @@ def test_load_config_returns_none_when_missing(monkeypatch, tmp_path) -> None:
     assert load_config(_config_args()) is None
 
 
-def test_load_config_explicit_missing_raises(monkeypatch, tmp_path) -> None:
+def test_load_config_explicit_missing_raises(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """An explicit --config that is missing raises FileNotFoundError."""
     missing = str(tmp_path / "missing.toml")
     with pytest.raises(FileNotFoundError):
         load_config(_config_args(config_path=missing))
 
 
-def test_load_config_reads_file(monkeypatch, tmp_path) -> None:
+def test_load_config_reads_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A found config file is parsed and returned."""
     cfg = tmp_path / "gorun.toml"
     cfg.write_text("[cluster.names]\ntestserver = ['testhost']\n")
@@ -65,7 +70,9 @@ def test_load_config_reads_file(monkeypatch, tmp_path) -> None:
     }
 
 
-def test_load_config_explicit_does_not_inherit_default(monkeypatch, tmp_path) -> None:
+def test_load_config_explicit_does_not_inherit_default(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """An explicit file with no includes remains a standalone config."""
     default = tmp_path / "default.toml"
     default.write_text("[lumi]\nqueues = ['dev-g']\n")
@@ -76,7 +83,9 @@ def test_load_config_explicit_does_not_inherit_default(monkeypatch, tmp_path) ->
     assert load_config(_config_args(str(project))) == {"lumi": {"gpu": {"setup": "project"}}}
 
 
-def test_load_config_merges_ordered_includes(monkeypatch, tmp_path) -> None:
+def test_load_config_merges_ordered_includes(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """Nested relative paths, include order and array replacement compose."""
     layers = tmp_path / "layers"
     layers.mkdir()
@@ -105,7 +114,9 @@ def test_load_config_merges_ordered_includes(monkeypatch, tmp_path) -> None:
     }
 
 
-def test_load_config_default_include_uses_xdg_fallback(monkeypatch, tmp_path) -> None:
+def test_load_config_default_include_uses_xdg_fallback(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """The default token falls back to XDG and composes with explicit paths."""
     monkeypatch.setenv("IMDGroup", str(tmp_path / "group"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
@@ -122,7 +133,10 @@ def test_load_config_default_include_uses_xdg_fallback(monkeypatch, tmp_path) ->
 
 
 @pytest.mark.parametrize("entry", ["default", "missing.toml"])
-def test_load_config_missing_include_is_error(monkeypatch, tmp_path, entry) -> None:
+def test_load_config_missing_include_is_error(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        entry) -> None:
     """Neither an absent default nor an absent explicit include is skipped."""
     monkeypatch.setattr(
         sbatch_mod, "_candidate_config_paths", lambda: [str(tmp_path / "absent.toml")]
@@ -135,7 +149,7 @@ def test_load_config_missing_include_is_error(monkeypatch, tmp_path, entry) -> N
 
 
 @pytest.mark.parametrize("value", ['"default"', '[""]', "[42]"])
-def test_load_config_invalid_includes_are_rejected(tmp_path, value) -> None:
+def test_load_config_invalid_includes_are_rejected(tmp_path: Path, value) -> None:
     """Include must be an array of non-empty path strings."""
     project = tmp_path / "project.toml"
     project.write_text(f"include = {value}\n")
@@ -144,7 +158,7 @@ def test_load_config_invalid_includes_are_rejected(tmp_path, value) -> None:
         load_config(_config_args(str(project)))
 
 
-def test_load_config_include_cycle_reports_chain(tmp_path) -> None:
+def test_load_config_include_cycle_reports_chain(tmp_path: Path) -> None:
     """A cycle fails with the paths needed to find the bad include."""
     root = tmp_path / "root.toml"
     root.write_text('include = ["child.toml"]\n')
@@ -155,7 +169,7 @@ def test_load_config_include_cycle_reports_chain(tmp_path) -> None:
         load_config(_config_args(str(root)))
 
 
-def test_load_config_rejects_table_value_conflict(tmp_path) -> None:
+def test_load_config_rejects_table_value_conflict(tmp_path: Path) -> None:
     """A scalar cannot silently replace a section of the base config."""
     (tmp_path / "base.toml").write_text("[lumi.gpu]\nsetup = 'base'\n")
     project = tmp_path / "project.toml"
@@ -174,7 +188,7 @@ def test_read_example_config_returns_bundled_toml() -> None:
 # --- _candidate_config_paths / missing_config_message ------------------------
 
 
-def test_candidate_config_paths_with_imdgroup(monkeypatch) -> None:
+def test_candidate_config_paths_with_imdgroup(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IMDGroup checkout path takes precedence over the XDG location."""
     monkeypatch.setenv("IMDGroup", "/opt/imdgroup")
     monkeypatch.setenv("XDG_CONFIG_HOME", "/xdg")
@@ -183,7 +197,7 @@ def test_candidate_config_paths_with_imdgroup(monkeypatch) -> None:
     assert paths[1] == "/xdg/gorun/gorun.toml"
 
 
-def test_candidate_config_paths_with_xdg(monkeypatch) -> None:
+def test_candidate_config_paths_with_xdg(monkeypatch: pytest.MonkeyPatch) -> None:
     """XDG_CONFIG_HOME overrides the ~/.config default."""
     monkeypatch.delenv("IMDGroup", raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", "/xdg")
@@ -191,7 +205,7 @@ def test_candidate_config_paths_with_xdg(monkeypatch) -> None:
     assert paths == ["/xdg/gorun/gorun.toml"]
 
 
-def test_candidate_config_paths_defaults_to_home(monkeypatch) -> None:
+def test_candidate_config_paths_defaults_to_home(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without IMDGroup or XDG_CONFIG_HOME, ~/.config is used."""
     monkeypatch.delenv("IMDGroup", raising=False)
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
@@ -200,7 +214,7 @@ def test_candidate_config_paths_defaults_to_home(monkeypatch) -> None:
                                   "gorun", "gorun.toml")]
 
 
-def test_missing_config_message_includes_guidance(monkeypatch) -> None:
+def test_missing_config_message_includes_guidance(monkeypatch: pytest.MonkeyPatch) -> None:
     """The public message lists searched paths and setup guidance."""
     monkeypatch.setattr(
         sbatch_mod, "_candidate_config_paths", lambda: ["/a", "/b"])
@@ -213,24 +227,24 @@ def test_missing_config_message_includes_guidance(monkeypatch) -> None:
 # --- resolve_server ---------------------------------------------------------
 
 
-def test_resolve_server_matching(monkeypatch, fake_config) -> None:
+def test_resolve_server_matching(monkeypatch: pytest.MonkeyPatch, fake_config) -> None:
     """A matching host returns the server name."""
     monkeypatch.setenv("CLUSTER_NAME", "testhost")
     assert resolve_server(fake_config) == "testserver"
 
 
-def test_resolve_server_unmatched_host(monkeypatch, fake_config) -> None:
+def test_resolve_server_unmatched_host(monkeypatch: pytest.MonkeyPatch, fake_config) -> None:
     """A host absent from the names table returns None."""
     monkeypatch.setenv("CLUSTER_NAME", "unknownhost")
     assert resolve_server(fake_config) is None
 
 
-def test_resolve_server_no_cluster_names(monkeypatch) -> None:
+def test_resolve_server_no_cluster_names(monkeypatch: pytest.MonkeyPatch) -> None:
     """A config without [cluster.names] returns None."""
     assert resolve_server({"testserver": {}}) is None
 
 
-def test_resolve_server_missing_section(monkeypatch) -> None:
+def test_resolve_server_missing_section(monkeypatch: pytest.MonkeyPatch) -> None:
     """A mapped name with no section in the config returns None."""
     cfg = {"cluster": {"names": {"other": ["host"]}}}
     monkeypatch.setenv("CLUSTER_NAME", "host")
@@ -296,13 +310,17 @@ def test_get_user_sbatch_args_both() -> None:
 # --- get_default_job_name ---------------------------------------------------
 
 
-def test_get_default_job_name_falls_back_to_directory(monkeypatch, tmp_path: Path) -> None:
+def test_get_default_job_name_falls_back_to_directory(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """Without an INCAR the job name is the directory basename."""
     monkeypatch.chdir(tmp_path)
     assert get_default_job_name() == {"job-name": os.path.basename(str(tmp_path))}
 
 
-def test_get_default_job_name_reads_system_from_incar(monkeypatch, tmp_path: Path) -> None:
+def test_get_default_job_name_reads_system_from_incar(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """A real INCAR supplies the SYSTEM value as the job name."""
     (tmp_path / "INCAR").write_text("SYSTEM = mytest\n")
     monkeypatch.chdir(tmp_path)
@@ -312,7 +330,7 @@ def test_get_default_job_name_reads_system_from_incar(monkeypatch, tmp_path: Pat
 # --- get_sbatch_args --------------------------------------------------------
 
 
-def test_get_sbatch_args_precedence(monkeypatch, fake_config) -> None:
+def test_get_sbatch_args_precedence(monkeypatch: pytest.MonkeyPatch, fake_config) -> None:
     """Later sources override earlier ones in the merge chain."""
     monkeypatch.setattr(sbatch_mod, "get_default_job_name", lambda: {"job-name": "myname"})
     script_args = _args(nodes=3, time="02:00:00")
@@ -328,7 +346,7 @@ def test_get_sbatch_args_precedence(monkeypatch, fake_config) -> None:
     }
 
 
-def test_get_sbatch_args_no_adapter_defaults(monkeypatch, fake_config) -> None:
+def test_get_sbatch_args_no_adapter_defaults(monkeypatch: pytest.MonkeyPatch, fake_config) -> None:
     """Without an adapter name, only server defaults and queue apply."""
     monkeypatch.setattr(sbatch_mod, "get_default_job_name", lambda: {"job-name": "myname"})
     result = get_sbatch_args(
@@ -345,25 +363,31 @@ def test_get_sbatch_args_no_adapter_defaults(monkeypatch, fake_config) -> None:
 # --- current_server ---------------------------------------------------------
 
 
-def test_current_server_uses_cluster_name_override(monkeypatch, fake_config) -> None:
+def test_current_server_uses_cluster_name_override(
+        monkeypatch: pytest.MonkeyPatch,
+        fake_config) -> None:
     """CLUSTER_NAME maps through the cluster names table to a server."""
     monkeypatch.setenv("CLUSTER_NAME", "testhost")
     assert current_server(fake_config) == "testserver"
 
 
-def test_current_server_unknown_host_returns_uname(monkeypatch, fake_config) -> None:
+def test_current_server_unknown_host_returns_uname(
+        monkeypatch: pytest.MonkeyPatch,
+        fake_config) -> None:
     """A host absent from the names table is returned unchanged."""
     monkeypatch.setenv("CLUSTER_NAME", "unknownhost")
     assert current_server(fake_config) == "unknownhost"
 
 
-def test_current_server_uname_fallback(monkeypatch, fake_config) -> None:
+def test_current_server_uname_fallback(monkeypatch: pytest.MonkeyPatch, fake_config) -> None:
     """Without CLUSTER_NAME, uname -n is consulted and matched."""
     monkeypatch.delenv("CLUSTER_NAME", raising=False)
-    monkeypatch.setattr(sbatch_mod, "barf_if_no_cmd", lambda cmd: None)
+    monkeypatch.setattr(
+        sbatch_mod, "barf_if_no_cmd", create_autospec(sbatch_mod.barf_if_no_cmd, return_value=None)
+    )
     monkeypatch.setattr(
         sbatch_mod.subprocess,
         "check_output",
-        lambda cmd, **kwargs: b"testhost\n",
+        create_autospec(sbatch_mod.subprocess.check_output, return_value=b"testhost\n"),
     )
     assert current_server(fake_config) == "testserver"

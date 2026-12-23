@@ -9,10 +9,12 @@
 from __future__ import annotations
 
 import argparse
-from unittest.mock import create_autospec
+from pathlib import Path
+from unittest.mock import create_autospec, patch
 
 import pymatgen.core as pmg
 import pytest
+from pymatgen.core.structure import Structure
 from pymatgen.ext.matproj import MPRestError
 from pymatgen.util.testing import MatSciTest
 
@@ -51,7 +53,7 @@ def test_add_args_registers_positional_and_output() -> None:
 ## create_from_file
 
 
-def test_create_from_file_reads_structure(tmp_path) -> None:
+def test_create_from_file_reads_structure(tmp_path: Path) -> None:
     """A POSCAR on disk is parsed into a Structure."""
     path = tmp_path / 'POSCAR'
     _write_poscar(path)
@@ -77,61 +79,57 @@ def test_create_from_atom_name_boxes_single_atom() -> None:
 ## create_from_mpid
 
 
-def test_create_from_mpid_missing_api_key(monkeypatch) -> None:
+def test_create_from_mpid_missing_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     """An invalid-length PMG_MAPI_KEY is rejected before any network call."""
     monkeypatch.setattr(pmg, 'SETTINGS', {'PMG_MAPI_KEY': 'short'})
     with pytest.raises(ValueError, match='API key'):
         mrf_create.create_from_mpid('mp-1234')
 
 
-def test_create_from_mpid_401_maps_to_value_error(monkeypatch) -> None:
+def test_create_from_mpid_401_maps_to_value_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """An HTTP 401 rejection is reported as a user-facing ValueError."""
     monkeypatch.setattr(pmg, 'SETTINGS', {'PMG_MAPI_KEY': 'x' * 32})
 
-    def fake_from_id(mpid):
-        raise MPRestError('status code 401 rejected')
-
-    monkeypatch.setattr(pmg.Structure, 'from_id', fake_from_id)
-    with pytest.raises(ValueError, match='API key was rejected'):
+    error = MPRestError('status code 401 rejected')
+    with (
+        patch.object(Structure, 'from_id', autospec = True, side_effect = error),
+        pytest.raises(ValueError, match = 'API key was rejected'),
+    ):
         mrf_create.create_from_mpid('mp-1234')
 
 
-def test_create_from_mpid_non_401_reraised(monkeypatch) -> None:
+def test_create_from_mpid_non_401_reraised(monkeypatch: pytest.MonkeyPatch) -> None:
     """A non-401 MPRestError is re-raised unchanged."""
     monkeypatch.setattr(pmg, 'SETTINGS', {'PMG_MAPI_KEY': 'x' * 32})
 
-    def fake_from_id(mpid):
-        raise MPRestError('some other API failure')
-
-    monkeypatch.setattr(pmg.Structure, 'from_id', fake_from_id)
-    with pytest.raises(MPRestError, match='some other API failure'):
+    error = MPRestError('some other API failure')
+    with (
+        patch.object(Structure, 'from_id', autospec = True, side_effect = error),
+        pytest.raises(MPRestError, match = 'some other API failure'),
+    ):
         mrf_create.create_from_mpid('mp-1234')
 
 
-def test_create_from_mpid_standardises_non_primitive(monkeypatch) -> None:
+def test_create_from_mpid_standardises_non_primitive(monkeypatch: pytest.MonkeyPatch) -> None:
     """A non-primitive fetched structure is reduced to its standard cell."""
     monkeypatch.setattr(pmg, 'SETTINGS', {'PMG_MAPI_KEY': 'x' * 32})
     primitive = MatSciTest().get_structure('CsCl')
 
-    def fake_from_id(mpid):
-        # A supercell is non-primitive, so standardisation changes the lattice.
-        return primitive * (2, 1, 1)
-
-    monkeypatch.setattr(pmg.Structure, 'from_id', fake_from_id)
-    structure = mrf_create.create_from_mpid('mp-1234')
+    # A supercell is non-primitive, so standardisation changes the lattice.
+    supercell = primitive * (2, 1, 1)
+    with patch.object(Structure, 'from_id', autospec = True, return_value = supercell):
+        structure = mrf_create.create_from_mpid('mp-1234')
     assert structure.properties['mpid'] == 'mp-1234'
     assert len(structure) == len(primitive)
 
 
-def test_create_from_mpid_happy_path(monkeypatch) -> None:
+def test_create_from_mpid_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
     """A fetched structure is standardised and tagged with its mpid."""
     monkeypatch.setattr(pmg, 'SETTINGS', {'PMG_MAPI_KEY': 'x' * 32})
 
-    def fake_from_id(mpid):
-        return MatSciTest().get_structure('CsCl')
-
-    monkeypatch.setattr(pmg.Structure, 'from_id', fake_from_id)
-    structure = mrf_create.create_from_mpid('mp-1234')
+    fetched = MatSciTest().get_structure('CsCl')
+    with patch.object(Structure, 'from_id', autospec = True, return_value = fetched):
+        structure = mrf_create.create_from_mpid('mp-1234')
     assert structure.properties['mpid'] == 'mp-1234'
     assert structure.composition.reduced_formula == 'CsCl'
 
@@ -139,7 +137,7 @@ def test_create_from_mpid_happy_path(monkeypatch) -> None:
 ## create
 
 
-def _patch_inputset(monkeypatch):
+def _patch_inputset(monkeypatch: pytest.MonkeyPatch):
     """Replace MRFStandardVaspInputSet with a recording fake.
 
     Returns the list of created fake instances.
@@ -161,13 +159,14 @@ def _patch_inputset(monkeypatch):
     return records
 
 
-def test_create_dispatch_file(monkeypatch, tmp_path) -> None:
+def test_create_dispatch_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A file path routes through create_from_file."""
     path = tmp_path / 'POSCAR'
     _write_poscar(path)
     records = _patch_inputset(monkeypatch)
     monkeypatch.setattr(
-        mrf_create, 'create_from_file', lambda p: 'FROM_FILE')
+        mrf_create, 'create_from_file',
+        create_autospec(mrf_create.create_from_file, return_value='FROM_FILE'))
 
     args = argparse.Namespace(what=str(path), output=None)
     assert mrf_create.create(args) == 0
@@ -177,7 +176,7 @@ def test_create_dispatch_file(monkeypatch, tmp_path) -> None:
     assert records[0].written == 'TestSystem'
 
 
-def test_create_dispatch_atom_name(monkeypatch) -> None:
+def test_create_dispatch_atom_name(monkeypatch: pytest.MonkeyPatch) -> None:
     """An atom+cell string routes through create_from_atom_name."""
     records = _patch_inputset(monkeypatch)
     create = create_autospec(mrf_create.create_from_atom_name, return_value='FROM_ATOM')
@@ -194,7 +193,7 @@ def test_create_dispatch_atom_name(monkeypatch) -> None:
     assert records[0].kwargs['user_kpoints_settings'] == {'length': 1}
 
 
-def test_create_dispatch_mpid(monkeypatch) -> None:
+def test_create_dispatch_mpid(monkeypatch: pytest.MonkeyPatch) -> None:
     """Anything else is treated as a Materials Project id."""
     records = _patch_inputset(monkeypatch)
     create = create_autospec(mrf_create.create_from_mpid, return_value='FROM_MPID')
@@ -208,11 +207,12 @@ def test_create_dispatch_mpid(monkeypatch) -> None:
     assert records[0].structure == 'FROM_MPID'
 
 
-def test_create_empty_output_raises(monkeypatch) -> None:
+def test_create_empty_output_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     """--output "" is rejected with a clear error."""
     _patch_inputset(monkeypatch)
     monkeypatch.setattr(
-        mrf_create, 'create_from_mpid', lambda mpid: 'FROM_MPID')
+        mrf_create, 'create_from_mpid',
+        create_autospec(mrf_create.create_from_mpid, return_value='FROM_MPID'))
 
     args = argparse.Namespace(what='mp-1234', output='')
     with pytest.raises(ValueError, match='--output cannot be empty'):

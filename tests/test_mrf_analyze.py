@@ -214,7 +214,7 @@ def test_read_field_framework_space_group_uses_shared_symprec() -> None:
 ## _read_field_1
 
 
-def test_read_field_dir_is_relative(monkeypatch, tmp_path: Path) -> None:
+def test_read_field_dir_is_relative(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The dir field reports the path relative to the working directory."""
     monkeypatch.chdir(tmp_path)
     sub = tmp_path / 'sub'
@@ -259,7 +259,7 @@ def test_render_table_smoke() -> None:
     assert '-1.23' in text
 
 
-def test_render_table_default_console(capsys) -> None:
+def test_render_table_default_console(capsys: pytest.CaptureFixture[str]) -> None:
     """Without an explicit console, output goes to stdout."""
     df = pd.DataFrame({'dir': ['a']})
     _render_table(df)
@@ -437,13 +437,16 @@ def test_read_field_lattice_parameters() -> None:
 ## analyze
 
 
-def _patch_read_vaspdirs(monkeypatch, vaspdirs):
+def _patch_read_vaspdirs(monkeypatch: pytest.MonkeyPatch, vaspdirs):
     monkeypatch.setattr(
         mrf_analyze, 'MRFVaspDir',
         SimpleNamespace(read_vaspdirs=_make_fake_read_vaspdirs(vaspdirs)))
 
 
-def test_analyze_groups_by_incar(monkeypatch, tmp_path, capsys) -> None:
+def test_analyze_groups_by_incar(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """Two INCAR groups split into distinct incar_group values."""
     monkeypatch.chdir(tmp_path)
     dirs = [
@@ -462,7 +465,9 @@ def test_analyze_groups_by_incar(monkeypatch, tmp_path, capsys) -> None:
 
 
 def test_analyze_single_group_incar_group_zero(
-        monkeypatch, tmp_path, capsys) -> None:
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """A single INCAR group collapses every row to incar_group 0."""
     monkeypatch.chdir(tmp_path)
     dirs = [
@@ -477,7 +482,10 @@ def test_analyze_single_group_incar_group_zero(
     assert all(r['incar_group'] == 0 for r in records)
 
 
-def test_analyze_nogroup(monkeypatch, tmp_path, capsys) -> None:
+def test_analyze_nogroup(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """--nogroup drops the incar_group column and sorts by dir only."""
     monkeypatch.chdir(tmp_path)
     dirs = [
@@ -492,7 +500,10 @@ def test_analyze_nogroup(monkeypatch, tmp_path, capsys) -> None:
     assert 'incar_group' not in records[0]
 
 
-def test_analyze_default_fields_table(monkeypatch, tmp_path, capsys) -> None:
+def test_analyze_default_fields_table(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """A table with no --fields reports the short DEFAULT_FIELDS set."""
     monkeypatch.chdir(tmp_path)
     # rich defaults to 80 columns when stdout is not a TTY, which
@@ -509,7 +520,9 @@ def test_analyze_default_fields_table(monkeypatch, tmp_path, capsys) -> None:
 
 
 def test_analyze_default_fields_machine_format(
-        monkeypatch, tmp_path, capsys) -> None:
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """A machine format with no --fields reports every field."""
     monkeypatch.chdir(tmp_path)
     dirs = [_AnalyzeVaspdir(tmp_path / 'a', energy=-1.0)]
@@ -523,7 +536,10 @@ def test_analyze_default_fields_machine_format(
         assert field in df.columns
 
 
-def test_analyze_fields_all(monkeypatch, tmp_path, capsys) -> None:
+def test_analyze_fields_all(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """--fields ALL selects the full field set."""
     monkeypatch.chdir(tmp_path)
     dirs = [_AnalyzeVaspdir(tmp_path / 'a', energy=-1.0)]
@@ -537,7 +553,10 @@ def test_analyze_fields_all(monkeypatch, tmp_path, capsys) -> None:
         assert field in records[0]
 
 
-def test_analyze_exclude_fields(monkeypatch, tmp_path, capsys) -> None:
+def test_analyze_exclude_fields(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """--exclude-fields removes a field from the report."""
     monkeypatch.chdir(tmp_path)
     dirs = [_AnalyzeVaspdir(tmp_path / 'a', energy=-1.0)]
@@ -552,7 +571,11 @@ def test_analyze_exclude_fields(monkeypatch, tmp_path, capsys) -> None:
 
 
 @pytest.mark.parametrize('fmt', ['csv', 'json', 'orgtbl'])
-def test_analyze_machine_formats(monkeypatch, tmp_path, capsys, fmt) -> None:
+def test_analyze_machine_formats(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        fmt) -> None:
     """csv/json/orgtbl each bypass the rich table renderer."""
     monkeypatch.chdir(tmp_path)
     dirs = [_AnalyzeVaspdir(tmp_path / 'a', energy=-1.0)]
@@ -571,7 +594,10 @@ def test_analyze_machine_formats(monkeypatch, tmp_path, capsys, fmt) -> None:
         assert 'energy' in out
 
 
-def test_analyze_exclude_pattern(monkeypatch, tmp_path, capsys) -> None:
+def test_analyze_exclude_pattern(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """--exclude filters directories before any field is read."""
     monkeypatch.chdir(tmp_path)
     keep = _AnalyzeVaspdir(tmp_path / 'keep', energy=-1.0)
@@ -583,7 +609,10 @@ def test_analyze_exclude_pattern(monkeypatch, tmp_path, capsys) -> None:
     assert [r['dir'] for r in records] == ['keep']
 
 
-def test_analyze_empty(monkeypatch, tmp_path, capsys) -> None:
+def test_analyze_empty(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """No VASP directories produce no output and exit 0."""
     monkeypatch.chdir(tmp_path)
     _patch_read_vaspdirs(monkeypatch, [])

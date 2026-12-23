@@ -15,13 +15,14 @@ from __future__ import annotations
 
 import gzip
 import warnings
-from types import SimpleNamespace
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import create_autospec
 
 import pytest
 from pymatgen.core import Lattice, Structure
-from pymatgen.io.vasp.inputs import Kpoints, PmgVaspPspDirError, Poscar
-from pymatgen.io.vasp.sets import BadInputSetWarning
+from pymatgen.io.vasp.inputs import Kpoints, PmgVaspPspDirError, Poscar, Potcar
+from pymatgen.io.vasp.sets import BadInputSetWarning, VaspInputSet
 
 from matrifflow.pymatgen.io.vasp.incar_toml import read_incar_toml
 from matrifflow.pymatgen.io.vasp.inputs import Incar
@@ -41,7 +42,7 @@ def _standard_set(structure, **kwargs) -> MRFStandardVaspInputSet:
     return MRFStandardVaspInputSet(structure=structure, no_potcar=True, **kwargs)
 
 
-def test_write_input_omits_potcar(cscl, tmp_path) -> None:
+def test_write_input_omits_potcar(cscl, tmp_path: Path) -> None:
     """no_potcar=True writes INCAR/KPOINTS/POSCAR but no POTCAR."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -99,7 +100,7 @@ def test_functional_vdw_df(cscl) -> None:
     assert updates["GGA"] == "RE"
 
 
-def test_write_incar_toml_metadata_records_functional(cscl, tmp_path) -> None:
+def test_write_incar_toml_metadata_records_functional(cscl, tmp_path: Path) -> None:
     """Non-default metadata (the functional) is written to INCAR.toml."""
     inset = _standard_set(cscl, functional="vdw-df")
     with warnings.catch_warnings():
@@ -130,7 +131,7 @@ def _structure_with_sd(flags) -> Structure:
     return structure
 
 
-def test_selective_dynamics_no_constraints_writes_nothing(tmp_path) -> None:
+def test_selective_dynamics_no_constraints_writes_nothing(tmp_path: Path) -> None:
     """Unconstrained sites produce no CIF and a False return value."""
     fname = tmp_path / "summary.cif"
     assert write_selective_dynamics_summary_maybe(
@@ -140,7 +141,7 @@ def test_selective_dynamics_no_constraints_writes_nothing(tmp_path) -> None:
     assert not fname.exists()
 
 
-def test_selective_dynamics_fully_fixed_writes_cif(tmp_path) -> None:
+def test_selective_dynamics_fully_fixed_writes_cif(tmp_path: Path) -> None:
     """A fully fixed site is visualized as Fe and reported as fixed."""
     fname = tmp_path / "summary.cif"
     assert write_selective_dynamics_summary_maybe(
@@ -151,7 +152,7 @@ def test_selective_dynamics_fully_fixed_writes_cif(tmp_path) -> None:
     assert [site.specie.symbol for site in read_back] == ["Fe", "Ni"]
 
 
-def test_selective_dynamics_partially_fixed(tmp_path) -> None:
+def test_selective_dynamics_partially_fixed(tmp_path: Path) -> None:
     """A partially fixed site is visualized as Co."""
     fname = tmp_path / "summary.cif"
     write_selective_dynamics_summary_maybe(
@@ -162,7 +163,7 @@ def test_selective_dynamics_partially_fixed(tmp_path) -> None:
     assert [site.specie.symbol for site in read_back] == ["Co", "Ni"]
 
 
-def test_selective_dynamics_unknown_alone_writes_nothing(tmp_path) -> None:
+def test_selective_dynamics_unknown_alone_writes_nothing(tmp_path: Path) -> None:
     """Sites with no selective dynamics are unknown, not fixed: with no
     fixed site present, nothing is written."""
     fname = tmp_path / "summary.cif"
@@ -173,7 +174,7 @@ def test_selective_dynamics_unknown_alone_writes_nothing(tmp_path) -> None:
     assert not fname.exists()
 
 
-def test_selective_dynamics_unknown_with_fixed_visualized(tmp_path) -> None:
+def test_selective_dynamics_unknown_with_fixed_visualized(tmp_path: Path) -> None:
     """An explicit None site is visualized as X alongside a fixed site."""
     fname = tmp_path / "summary.cif"
     with warnings.catch_warnings():
@@ -187,7 +188,7 @@ def test_selective_dynamics_unknown_with_fixed_visualized(tmp_path) -> None:
     assert sorted(site.specie.symbol for site in read_back) == ["Fe", "X"]
 
 
-def test_selective_dynamics_missing_key_visualized_as_x(tmp_path) -> None:
+def test_selective_dynamics_missing_key_visualized_as_x(tmp_path: Path) -> None:
     """A site lacking the selective_dynamics key is marked X, not free.
 
     This is the mixed-assignment case that arises when the function is
@@ -286,7 +287,7 @@ def test_encut_reference_fallback_without_potcar(cscl) -> None:
 
 @pytest.mark.parametrize('error_type', [FileNotFoundError, ValueError, KeyError])
 def test_encut_reference_fallback_when_potcar_lookup_fails(
-        cscl, monkeypatch, error_type) -> None:
+        cscl, monkeypatch: pytest.MonkeyPatch, error_type) -> None:
     """Unavailable POTCAR data leaves the fallback ENCUT references usable."""
     def unavailable_potcar(self):
         raise error_type('POTCAR unavailable')
@@ -298,7 +299,7 @@ def test_encut_reference_fallback_when_potcar_lookup_fails(
     assert inset.incar['ENCUT'] == 500.0
 
 
-def test_encut_reference_uses_largest_enmax(cscl, monkeypatch) -> None:
+def test_encut_reference_uses_largest_enmax(cscl, monkeypatch: pytest.MonkeyPatch) -> None:
     """The hardest potential sets both the base and relaxation references."""
     largest_enmax = 400.0
     smaller_enmax = 300.0
@@ -312,7 +313,7 @@ def test_encut_reference_uses_largest_enmax(cscl, monkeypatch) -> None:
         (largest_enmax, ENCUT_RELAX_FACTOR * largest_enmax))
 
 
-def test_incar_encut_warning_uses_potcar_threshold(cscl, monkeypatch) -> None:
+def test_incar_encut_warning_uses_potcar_threshold(cscl, monkeypatch: pytest.MonkeyPatch) -> None:
     """ENCUT is compared against the POTCAR-derived ENMAX reference."""
     fake_potcar = [SimpleNamespace(enmax=262.472)]
     monkeypatch.setattr(MRFVaspInputSet, "potcar", fake_potcar)
@@ -336,7 +337,7 @@ def test_incar_encut_warning_uses_potcar_threshold(cscl, monkeypatch) -> None:
      (520.0, 3, None)],
 )
 def test_incar_potcar_encut_warning_boundaries(
-        cscl, monkeypatch, encut, isif, warning_text) -> None:
+        cscl, monkeypatch: pytest.MonkeyPatch, encut, isif, warning_text) -> None:
     """POTCAR-based cutoffs warn below, but not at, the applicable reference."""
     monkeypatch.setattr(
         MRFVaspInputSet, 'potcar',
@@ -391,18 +392,19 @@ def test_potcar_no_potcar_returns_none(cscl) -> None:
 
 
 def test_write_input_psp_dir_not_configured_falls_back_to_spec(
-        monkeypatch, cscl, tmp_path) -> None:
+        monkeypatch: pytest.MonkeyPatch, cscl, tmp_path: Path) -> None:
     """An unconfigured PSP dir degrades to POTCAR.spec with a warning."""
-    calls = []
+    calls: list[dict[str, object]] = []
 
-    def _fake_write(self, output_dir, *args, **kwargs):
+    def _fake_write(
+            self: VaspInputSet, output_dir: str, *args: object, **kwargs: object) -> None:
+        """Write the spec on retry after recording the forwarded options."""
         calls.append(kwargs)
         if not kwargs.get("potcar_spec"):
             raise PmgVaspPspDirError("Set PMG_VASP_PSP_DIR=<directory-path> ...")
         (Path(output_dir) / "POTCAR.spec").write_text("Cs_sv\nCl\n")
 
-    monkeypatch.setattr(
-        "pymatgen.io.vasp.sets.VaspInputSet.write_input", _fake_write)
+    monkeypatch.setattr(VaspInputSet, "write_input", _fake_write)
     inset = MRFStandardVaspInputSet(structure=cscl)
     with pytest.warns(UserWarning, match="POTCAR.spec"):
         inset.write_input(tmp_path)
@@ -412,30 +414,36 @@ def test_write_input_psp_dir_not_configured_falls_back_to_spec(
 
 
 def test_write_input_psp_dir_missing_raises(
-        monkeypatch, cscl, tmp_path) -> None:
+        monkeypatch: pytest.MonkeyPatch, cscl, tmp_path: Path) -> None:
     """A configured-but-missing PSP dir fails loudly with a hint."""
-    def _raise(self, *args, **kwargs):
-        raise FileNotFoundError(
-            "PMG_VASP_PSP_DIR='/nonexistent' does not exist.")
-
     monkeypatch.setattr(
-        "pymatgen.io.vasp.sets.VaspInputSet.write_input", _raise)
+        VaspInputSet,
+        "write_input",
+        create_autospec(
+            VaspInputSet.write_input,
+            side_effect=FileNotFoundError(
+                "PMG_VASP_PSP_DIR='/nonexistent' does not exist."),
+        ),
+    )
     inset = MRFStandardVaspInputSet(structure=cscl)
     with pytest.raises(FileNotFoundError, match="Update it with"):
         inset.write_input(tmp_path)
 
 
 def test_write_input_wrong_potcar_reraises_file_not_found(
-        monkeypatch, cscl, tmp_path) -> None:
+        monkeypatch: pytest.MonkeyPatch, cscl, tmp_path: Path) -> None:
     """A missing POTCAR inside a valid dir is not recoverable: re-raise."""
-    def _raise(self, *args, **kwargs):
-        raise FileNotFoundError(
-            "You do not have the right POTCAR with functional='PBE' ... "
-            "in your PMG_VASP_PSP_DIR='/valid'."
-        )
-
     monkeypatch.setattr(
-        "pymatgen.io.vasp.sets.VaspInputSet.write_input", _raise)
+        VaspInputSet,
+        "write_input",
+        create_autospec(
+            VaspInputSet.write_input,
+            side_effect=FileNotFoundError(
+                "You do not have the right POTCAR with functional='PBE' ... "
+                "in your PMG_VASP_PSP_DIR='/valid'."
+            ),
+        ),
+    )
     inset = MRFStandardVaspInputSet(structure=cscl)
     with pytest.raises(FileNotFoundError):
         inset.write_input(tmp_path)
@@ -488,7 +496,7 @@ def test_kpoints_grid_density_updates_kpoints_returns_none(cscl) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_write_input_log_file(cscl, tmp_path) -> None:
+def test_write_input_log_file(cscl, tmp_path: Path) -> None:
     """write_input records every constructor field in a log file."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -498,7 +506,7 @@ def test_write_input_log_file(cscl, tmp_path) -> None:
     assert "functional:" in log
 
 
-def test_write_input_no_poscar_removes_poscar(cscl, tmp_path) -> None:
+def test_write_input_no_poscar_removes_poscar(cscl, tmp_path: Path) -> None:
     """no_poscar=True deletes the POSCAR pymatgen wrote."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -506,7 +514,7 @@ def test_write_input_no_poscar_removes_poscar(cscl, tmp_path) -> None:
     assert "POSCAR" not in {p.name for p in tmp_path.iterdir()}
 
 
-def test_write_input_no_incar_removes_incar(cscl, tmp_path) -> None:
+def test_write_input_no_incar_removes_incar(cscl, tmp_path: Path) -> None:
     """no_incar=True leaves no INCAR file behind."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -514,7 +522,7 @@ def test_write_input_no_incar_removes_incar(cscl, tmp_path) -> None:
     assert "INCAR" not in {p.name for p in tmp_path.iterdir()}
 
 
-def test_write_input_selective_dynamics_cif(cscl, tmp_path) -> None:
+def test_write_input_selective_dynamics_cif(cscl, tmp_path: Path) -> None:
     """A constrained structure writes a selective_dynamics.cif summary."""
     structure = cscl.copy()
     structure[0].properties["selective_dynamics"] = [False, False, False]
@@ -537,7 +545,7 @@ def _neb_image(shift: float) -> MRFVaspInputSet:
     return image
 
 
-def test_write_input_neb_writes_image_subdirs_and_trajectory(tmp_path) -> None:
+def test_write_input_neb_writes_image_subdirs_and_trajectory(tmp_path: Path) -> None:
     """The NEB branch writes one subdir per image plus a trajectory CIF."""
     structure = Structure(
         lattice=Lattice.cubic(4.1),
@@ -560,7 +568,7 @@ def test_write_input_neb_writes_image_subdirs_and_trajectory(tmp_path) -> None:
     assert (tmp_path / "NEB_trajectory.cif").exists()
 
 
-def test_write_input_neb_image_without_structure_raises(tmp_path) -> None:
+def test_write_input_neb_image_without_structure_raises(tmp_path: Path) -> None:
     """An image lacking a structure aborts the trajectory write."""
     structure = Structure(
         lattice=Lattice.cubic(4.1),
@@ -633,65 +641,65 @@ def test_derived_does_not_warn_for_converged_run(
                    for warning in caught)
 
 
-def test_derived_reads_structure_from_poscar(tmp_path) -> None:
+def test_derived_reads_structure_from_poscar(tmp_path: Path) -> None:
     """A directory with only a POSCAR yields the parsed structure."""
     _write_poscar(tmp_path)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
     assert inset.structure.reduced_formula == "CsCl"
 
 
-def test_derived_incar_none_when_forced_and_missing(tmp_path) -> None:
+def test_derived_incar_none_when_forced_and_missing(tmp_path: Path) -> None:
     """force_prev_incar_file discards the INCAR when the file is absent."""
     _write_poscar(tmp_path)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         inset = MRFDerivedInputSet(
-            directory=tmp_path,
+            directory=str(tmp_path),
             no_potcar=True,
             force_prev_incar_file=True,
         )
     assert inset.incar is None
 
 
-def test_derived_kpoints_none_when_forced_and_missing(tmp_path) -> None:
+def test_derived_kpoints_none_when_forced_and_missing(tmp_path: Path) -> None:
     """force_prev_kpoints_file discards KPOINTS when the file is absent."""
     _write_poscar(tmp_path)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         inset = MRFDerivedInputSet(
-            directory=tmp_path,
+            directory=str(tmp_path),
             no_potcar=True,
             force_prev_kpoints_file=True,
         )
     assert inset.kpoints is None
 
 
-def test_derived_kpoints_kspacing_returns_none(tmp_path) -> None:
+def test_derived_kpoints_kspacing_returns_none(tmp_path: Path) -> None:
     """A previous INCAR using KSPACING suppresses KPOINTS generation."""
     _write_poscar(tmp_path)
     (tmp_path / "INCAR").write_text("KSPACING = 0.3\nENCUT = 500\n")
     Kpoints.gamma_automatic((4, 4, 4)).write_file(tmp_path / "KPOINTS")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
     assert inset.kpoints is None
 
 
-def test_derived_kpoints_updates_prefers_prev_kpoints(tmp_path) -> None:
+def test_derived_kpoints_updates_prefers_prev_kpoints(tmp_path: Path) -> None:
     """kpoints_updates returns the inherited KPOINTS file as a Kpoints."""
     _write_poscar(tmp_path)
     (tmp_path / "INCAR").write_text("ENCUT = 500\n")
     Kpoints.gamma_automatic((4, 4, 4)).write_file(tmp_path / "KPOINTS")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
     assert isinstance(inset.kpoints_updates, Kpoints)
     assert inset.kpoints_updates.kpts == [(4, 4, 4)]
 
 
-def test_derived_concar_fallback_reads_structure(tmp_path) -> None:
+def test_derived_concar_fallback_reads_structure(tmp_path: Path) -> None:
     """A directory with only a CONTCAR yields the relaxed structure."""
     structure = Structure(
         lattice=Lattice.cubic(4.1),
@@ -701,12 +709,12 @@ def test_derived_concar_fallback_reads_structure(tmp_path) -> None:
     Poscar(structure).write_file(tmp_path / "CONTCAR")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
     assert inset.structure.reduced_formula == "CsCl"
 
 
 @pytest.mark.parametrize('filename', ['POSCAR.gz', 'CONTCAR.gz'])
-def test_derived_reads_compressed_structure(cscl, tmp_path, filename) -> None:
+def test_derived_reads_compressed_structure(cscl, tmp_path: Path, filename) -> None:
     """A compressed structure alone is sufficient to derive a new input set."""
     source_path = tmp_path / filename
     Poscar(cscl).write_file(source_path)
@@ -714,7 +722,7 @@ def test_derived_reads_compressed_structure(cscl, tmp_path, filename) -> None:
 
     with pytest.warns(BadInputSetWarning, match='without VASP output'):
         inset = MRFDerivedInputSet(
-            directory=tmp_path, no_potcar=True, sort_structure=False)
+            directory=str(tmp_path), no_potcar=True, sort_structure=False)
 
     assert inset.structure == cscl
     assert source_path.read_bytes() == original_bytes
@@ -724,7 +732,7 @@ def test_derived_reads_compressed_structure(cscl, tmp_path, filename) -> None:
 @pytest.mark.parametrize('poscar_name', ['POSCAR', 'POSCAR.gz'])
 @pytest.mark.parametrize('contcar_name', ['CONTCAR', 'CONTCAR.gz'])
 def test_derived_prefers_contcar_regardless_of_compression(
-        cscl, tmp_path, poscar_name, contcar_name) -> None:
+        cscl, tmp_path: Path, poscar_name, contcar_name) -> None:
     """The relaxed structure wins over the initial one, compressed or not."""
     relaxed_structure = cscl.copy()
     relaxed_structure.translate_sites([0], [0.1, 0, 0], frac_coords=True)
@@ -733,14 +741,14 @@ def test_derived_prefers_contcar_regardless_of_compression(
 
     with pytest.warns(BadInputSetWarning, match='without VASP output'):
         inset = MRFDerivedInputSet(
-            directory=tmp_path, no_potcar=True, sort_structure=False)
+            directory=str(tmp_path), no_potcar=True, sort_structure=False)
 
     assert inset.structure == relaxed_structure
     assert inset.structure != cscl
 
 
 def test_derived_poscar_without_elements_falls_back_to_potcar(
-        monkeypatch, tmp_path) -> None:
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A POSCAR lacking element symbols is resolved from a POTCAR file.
 
     A VASP4-style POSCAR (no symbols on the species line) cannot be
@@ -764,18 +772,19 @@ def test_derived_poscar_without_elements_falls_back_to_potcar(
         symbols = ["Cs_sv", "Cl"]
 
     monkeypatch.setattr(
-        "pymatgen.io.vasp.inputs.Potcar.from_file",
-        lambda path: _FakePotcar(),
+        Potcar,
+        "from_file",
+        create_autospec(Potcar.from_file, return_value=_FakePotcar()),
     )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
 
     assert inset.structure.reduced_formula == "CsCl"
     assert [site.specie.symbol for site in inset.structure] == ["Cs", "Cl"]
 
 
-def test_derived_transfers_incar_variants(tmp_path) -> None:
+def test_derived_transfers_incar_variants(tmp_path: Path) -> None:
     """INCAR.[0-9]* and INCAR.toml are always transferred; INCAR.py only
     when inherit_prev_incarpy is set."""
     _write_poscar(tmp_path)
@@ -786,8 +795,8 @@ def test_derived_transfers_incar_variants(tmp_path) -> None:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         inherited = MRFDerivedInputSet(
-            directory=tmp_path, no_potcar=True, inherit_prev_incarpy=True)
-        default = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+            directory=str(tmp_path), no_potcar=True, inherit_prev_incarpy=True)
+        default = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
 
     assert set(inherited.files_to_transfer) == {
         "INCAR.1", "INCAR.py", "INCAR.toml"}
@@ -796,7 +805,7 @@ def test_derived_transfers_incar_variants(tmp_path) -> None:
     assert "INCAR.toml" in default.files_to_transfer
 
 
-def test_derived_accepts_vaspdir_object(tmp_path) -> None:
+def test_derived_accepts_vaspdir_object(tmp_path: Path) -> None:
     """An MRFVaspDir object is accepted and coerced to its path string."""
     _write_poscar(tmp_path)
     with warnings.catch_warnings():
@@ -848,74 +857,74 @@ def test_documented_derived_input_workflow(
     assert 'optb88-vdw' in (output_path / 'INCAR.toml').read_text().lower()
 
 
-def test_derived_prev_incar_from_file(tmp_path) -> None:
+def test_derived_prev_incar_from_file(tmp_path: Path) -> None:
     """A previous INCAR file sets prev_incar, preserving params vasprun.xml
     omits (e.g. NCORE is not stored in vasprun.xml)."""
     _write_poscar(tmp_path)
     (tmp_path / "INCAR").write_text("ENCUT = 500\nNCORE = 4\n")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
     assert inset.prev_incar is not None
     assert inset.prev_incar["ENCUT"] == 500.0
     assert inset.prev_incar["NCORE"] == 4
 
 
-def test_derived_prev_kpoints_from_file(tmp_path) -> None:
+def test_derived_prev_kpoints_from_file(tmp_path: Path) -> None:
     """A KPOINTS file in the directory becomes prev_kpoints."""
     _write_poscar(tmp_path)
     (tmp_path / "INCAR").write_text("ENCUT = 500\n")
     Kpoints.gamma_automatic((4, 4, 4)).write_file(tmp_path / "KPOINTS")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
     assert isinstance(inset.prev_kpoints, Kpoints)
     assert inset.prev_kpoints.kpts == [(4, 4, 4)]
 
 
-def test_derived_prev_incar_parent_neb_fallback(tmp_path) -> None:
+def test_derived_prev_incar_parent_neb_fallback(tmp_path: Path) -> None:
     """A NEB parent's INCAR is inherited when the image dir has none."""
     parent = _write_neb_parent(tmp_path, with_kpoints=False)
     _write_poscar(parent / "00")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=parent / "00", no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(parent / "00"), no_potcar=True)
     assert inset.prev_incar is not None
     assert inset.prev_incar["IMAGES"] == 1
     assert inset.prev_incar["ENCUT"] == 500.0
 
 
-def test_derived_prev_kpoints_parent_neb_fallback(tmp_path) -> None:
+def test_derived_prev_kpoints_parent_neb_fallback(tmp_path: Path) -> None:
     """A NEB parent's KPOINTS is inherited when the image dir has none."""
     parent = _write_neb_parent(tmp_path)
     _write_poscar(parent / "00")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=parent / "00", no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(parent / "00"), no_potcar=True)
     assert isinstance(inset.prev_kpoints, Kpoints)
     assert inset.prev_kpoints.kpts == [(4, 4, 4)]
 
 
-def test_derived_incar_reflects_file(tmp_path) -> None:
+def test_derived_incar_reflects_file(tmp_path: Path) -> None:
     """derived.incar returns the base INCAR built on the inherited file."""
     _write_poscar(tmp_path)
     (tmp_path / "INCAR").write_text("ENCUT = 500\nNCORE = 4\n")
     Kpoints.gamma_automatic((4, 4, 4)).write_file(tmp_path / "KPOINTS")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
         incar = inset.incar
     assert incar["ENCUT"] == 500.0
     assert incar["NCORE"] == 4
 
 
-def test_derived_no_input_raises(tmp_path) -> None:
+def test_derived_no_input_raises(tmp_path: Path) -> None:
     """An empty directory with no POSCAR/CONTCAR raises ValueError."""
     tmp_path.mkdir(parents=True, exist_ok=True)
     with pytest.raises(ValueError, match="No VASP input found"):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+            MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
 
 
 # ---------------------------------------------------------------------------
@@ -923,7 +932,7 @@ def test_derived_no_input_raises(tmp_path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_neb_incar_forces_ibrion_and_warns(monkeypatch) -> None:
+def test_neb_incar_forces_ibrion_and_warns(monkeypatch: pytest.MonkeyPatch) -> None:
     """IMAGES=0 warns; IBRION != 1 warns and is forced to 1."""
     neb = object.__new__(MRFNEBVaspInputSet)
     monkeypatch.setattr(
@@ -969,20 +978,20 @@ def test_neb_post_init_compressed_vasprun(converged_relax_vasp_dir) -> None:
 
 
 def test_neb_post_init_target_missing_vasprun_falls_back_to_poscar(
-        converged_relax_vasp_dir, tmp_path) -> None:
+        converged_relax_vasp_dir, tmp_path: Path) -> None:
     """A target dir without vasprun.xml falls back to its POSCAR."""
     _write_poscar(tmp_path / "target")
     with pytest.warns(UserWarning, match="Falling back to reading POSCAR"):
         neb = MRFNEBVaspInputSet(
             directory=converged_relax_vasp_dir,
-            target_directory=tmp_path / "target",
+            target_directory=str(tmp_path / "target"),
             no_potcar=True,
         )
     assert neb.target_structure.reduced_formula == "CsCl"
 
 
 def test_neb_post_init_incar_inconsistent_warns(
-        converged_relax_vasp_dir, tmp_path, monkeypatch) -> None:
+        converged_relax_vasp_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Differing INCARs warn and trigger image regeneration.
 
     A target dir is built from the same converged run with its SYSTEM tag
@@ -997,30 +1006,31 @@ def test_neb_post_init_incar_inconsistent_warns(
     )
     (target / "vasprun.xml").write_text(xml)
 
-    calls: list[int] = []
-    monkeypatch.setattr(
-        MRFNEBVaspInputSet,
-        "update_images",
-        lambda self, *args, **kwargs: calls.append(1),
-    )
+    update_images = create_autospec(MRFNEBVaspInputSet.update_images, return_value=None)
+    monkeypatch.setattr(MRFNEBVaspInputSet, "update_images", update_images)
     with pytest.warns(BadInputSetWarning, match="inconsistent"):
         neb = MRFNEBVaspInputSet(
-            directory=converged_relax_vasp_dir,
-            target_directory=target,
+            directory=str(converged_relax_vasp_dir),
+            target_directory=str(target),
             no_potcar=True,
         )
-    assert calls == [1]
+    update_images.assert_called_once()
     assert neb.target_structure.reduced_formula == "Na"
 
 
-def test_neb_write_input_writes_neb_inputs_txt(tmp_path, monkeypatch) -> None:
+def test_neb_write_input_writes_neb_inputs_txt(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """write_input records the begin/end source dirs in NEB-inputs.txt."""
     neb = object.__new__(MRFNEBVaspInputSet)
     neb.images = [_neb_image(0.0), _neb_image(0.1), _neb_image(0.2)]
     neb.directory = "/path/to/begin"
     neb.target_directory = "/path/to/end"
     monkeypatch.setattr(
-        MRFVaspInputSet, "write_input", lambda self, *args, **kwargs: None)
+        MRFVaspInputSet,
+        "write_input",
+        create_autospec(MRFVaspInputSet.write_input, return_value=None),
+    )
 
     neb.write_input(tmp_path)
 
@@ -1038,7 +1048,7 @@ def _neb_endpoints():
     return beg, end
 
 
-def _neb_for_interpolation(monkeypatch, method: str) -> MRFNEBVaspInputSet:
+def _neb_for_interpolation(monkeypatch: pytest.MonkeyPatch, method: str) -> MRFNEBVaspInputSet:
     """Build a minimal interpolation input set without stored endpoints.
 
     Bypass directory parsing so tests exercise update_images directly.
@@ -1056,7 +1066,7 @@ def _neb_for_interpolation(monkeypatch, method: str) -> MRFNEBVaspInputSet:
     return neb
 
 
-def test_neb_update_images_idpp(tmp_path, monkeypatch) -> None:
+def test_neb_update_images_idpp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """IDPP interpolation builds len(IMAGES)+2 image input sets."""
     monkeypatch.chdir(tmp_path)  # idpp_interpolate writes idpp.log to CWD
     beg, end = _neb_endpoints()
@@ -1074,7 +1084,7 @@ def test_neb_update_images_idpp(tmp_path, monkeypatch) -> None:
     assert all(img.structure is not None for img in neb.images)
 
 
-def test_neb_update_images_linear(monkeypatch) -> None:
+def test_neb_update_images_linear(monkeypatch: pytest.MonkeyPatch) -> None:
     """Non-IDPP interpolation applies frac_tol validation and builds images."""
     beg, end = _neb_endpoints()
 
@@ -1137,7 +1147,9 @@ def test_fix_atoms_maybe_preserves_existing_sd() -> None:
     assert beg[1].properties["selective_dynamics"] == [False, False, False]
 
 
-def test_neb_update_images_explicit_endpoints(monkeypatch, tmp_path) -> None:
+def test_neb_update_images_explicit_endpoints(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """Explicit beg/end are used instead of self.structure/target_structure."""
     monkeypatch.chdir(tmp_path)  # idpp_interpolate writes idpp.log to CWD
     beg, end = _neb_endpoints()
@@ -1152,7 +1164,7 @@ def test_neb_update_images_explicit_endpoints(monkeypatch, tmp_path) -> None:
     assert len(neb.images) == 5
 
 
-def test_write_input_neb_no_incar_skips_image_dirs(tmp_path) -> None:
+def test_write_input_neb_no_incar_skips_image_dirs(tmp_path: Path) -> None:
     """Without IMAGES in the INCAR, image subdirs are skipped with a warning."""
     structure = Structure(
         lattice=Lattice.cubic(4.1),
@@ -1185,7 +1197,7 @@ def test_kpoints_grid_density_fallthrough_none(cscl) -> None:
     assert inset._kpoints_grid_density() is None
 
 
-def test_potcar_generation_when_not_suppressed(monkeypatch, cscl) -> None:
+def test_potcar_generation_when_not_suppressed(monkeypatch: pytest.MonkeyPatch, cscl) -> None:
     """no_potcar=False delegates POTCAR generation to the parent class."""
     fake = object()
     monkeypatch.setattr(
@@ -1196,7 +1208,7 @@ def test_potcar_generation_when_not_suppressed(monkeypatch, cscl) -> None:
     assert inset.potcar is fake
 
 
-def test_derived_neb_parent_populates_images(tmp_path) -> None:
+def test_derived_neb_parent_populates_images(tmp_path: Path) -> None:
     """A NEB parent dir (IMAGES in INCAR) yields one derived set per image."""
     parent = tmp_path / "neb"
     parent.mkdir()
@@ -1206,7 +1218,7 @@ def test_derived_neb_parent_populates_images(tmp_path) -> None:
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=parent, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(parent), no_potcar=True)
 
     assert len(inset.images) == 3
     assert all(isinstance(img, MRFDerivedInputSet) for img in inset.images)
@@ -1214,7 +1226,7 @@ def test_derived_neb_parent_populates_images(tmp_path) -> None:
                for img in inset.images)
 
 
-def test_derived_potcar_inheritance(monkeypatch, tmp_path) -> None:
+def test_derived_potcar_inheritance(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A POTCAR* file overrides the resolved POTCAR mapping.
 
     The fake POTCAR uses arbitrary symbols (not the ASE-recommended
@@ -1229,17 +1241,18 @@ def test_derived_potcar_inheritance(monkeypatch, tmp_path) -> None:
         symbols = ["Cs_fake", "Cl_fake"]
 
     monkeypatch.setattr(
-        "pymatgen.io.vasp.inputs.Potcar.from_file",
-        lambda path: _FakePotcar(),
+        Potcar,
+        "from_file",
+        create_autospec(Potcar.from_file, return_value=_FakePotcar()),
     )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
 
     assert inset._config_dict["POTCAR"] == {"Cs": "Cs_fake", "Cl": "Cl_fake"}
 
 
-def test_derived_potcar_from_incar_toml_fallback(tmp_path) -> None:
+def test_derived_potcar_from_incar_toml_fallback(tmp_path: Path) -> None:
     """Without a POTCAR file, INCAR.toml [POTCAR] supplies the mapping."""
     _write_poscar(tmp_path)
     (tmp_path / "INCAR").write_text("ENCUT = 500\n")
@@ -1247,13 +1260,13 @@ def test_derived_potcar_from_incar_toml_fallback(tmp_path) -> None:
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
 
     assert inset._config_dict["POTCAR"] == {"Cs": "Cs_custom"}
 
 
 def test_derived_potcar_file_precedence_over_incar_toml(
-        monkeypatch, tmp_path) -> None:
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A POTCAR file wins over INCAR.toml [POTCAR] when both are present."""
     _write_poscar(tmp_path)
     (tmp_path / "INCAR").write_text("ENCUT = 500\n")
@@ -1264,18 +1277,19 @@ def test_derived_potcar_file_precedence_over_incar_toml(
         symbols = ["Cs_from_file", "Cl_from_file"]
 
     monkeypatch.setattr(
-        "pymatgen.io.vasp.inputs.Potcar.from_file",
-        lambda path: _FakePotcar(),
+        Potcar,
+        "from_file",
+        create_autospec(Potcar.from_file, return_value=_FakePotcar()),
     )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
 
     assert inset._config_dict["POTCAR"] == {
         "Cs": "Cs_from_file", "Cl": "Cl_from_file"}
 
 
-def test_derived_potcar_spec_not_parsed_as_potcar(tmp_path) -> None:
+def test_derived_potcar_spec_not_parsed_as_potcar(tmp_path: Path) -> None:
     """POTCAR.spec (a symbol list) is not mistaken for POTCAR content."""
     _write_poscar(tmp_path)
     (tmp_path / "INCAR").write_text("ENCUT = 500\n")
@@ -1283,20 +1297,20 @@ def test_derived_potcar_spec_not_parsed_as_potcar(tmp_path) -> None:
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
 
     assert inset.potcar_symbols == ["Cs_sv", "Cl"]
 
 
 def test_derived_kpoints_updates_falls_back_when_no_prev_kpoints(
-        monkeypatch, tmp_path) -> None:
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Without an inherited KPOINTS file, kpoints_updates delegates to super().
     """
     _write_poscar(tmp_path)
     (tmp_path / "INCAR").write_text("ENCUT = 500\n")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        inset = MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
 
     sentinel = {"grid_density": 4242}
     monkeypatch.setattr(
@@ -1328,11 +1342,12 @@ def test_potcar_symbols_initialises_missing_potcar_config(cscl) -> None:
 
 
 def test_write_input_records_metadata_when_not_suppressed(
-        monkeypatch, cscl, tmp_path) -> None:
+        monkeypatch: pytest.MonkeyPatch, cscl, tmp_path: Path) -> None:
     """write_input with no_potcar=False records INCAR.toml metadata."""
     monkeypatch.setattr(
-        "pymatgen.io.vasp.sets.VaspInputSet.write_input",
-        lambda self, *a, **k: None,
+        VaspInputSet,
+        "write_input",
+        create_autospec(VaspInputSet.write_input, return_value=None),
     )
     inset = MRFStandardVaspInputSet(structure=cscl, functional="vdw-df")
     with warnings.catch_warnings():
@@ -1343,7 +1358,7 @@ def test_write_input_records_metadata_when_not_suppressed(
 
 
 def test_write_incar_toml_metadata_preserves_foreign_settings(
-        cscl, tmp_path) -> None:
+        cscl, tmp_path: Path) -> None:
     """Updating owned metadata preserves foreign keys and drops stale potentials."""
     path = tmp_path / 'INCAR.toml'
     original_text = '[POTCAR]\nCs = "Cs_stale"\nW = "W_stale"\n' \
@@ -1373,7 +1388,7 @@ def test_write_incar_toml_metadata_preserves_foreign_settings(
 
 @pytest.mark.parametrize('explicit_mesh', [False, True])
 def test_write_incar_toml_metadata_records_only_density_recipes(
-        cscl, tmp_path, explicit_mesh) -> None:
+        cscl, tmp_path: Path, explicit_mesh) -> None:
     """Custom density recipes are recorded; explicit meshes have no density."""
     custom_density = 7000
     kpoints_settings = Kpoints.gamma_automatic((4, 4, 4)) if explicit_mesh \
@@ -1389,7 +1404,7 @@ def test_write_incar_toml_metadata_records_only_density_recipes(
         assert metadata['KPOINTS'] == {'grid_density': custom_density}
 
 
-def test_write_incar_toml_metadata_all_defaults(cscl, tmp_path) -> None:
+def test_write_incar_toml_metadata_all_defaults(cscl, tmp_path: Path) -> None:
     """All-default metadata produces no INCAR.toml (nothing non-default)."""
     inset = MRFVaspInputSet(structure=cscl, no_potcar=True)
     with warnings.catch_warnings():

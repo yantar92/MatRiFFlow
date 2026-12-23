@@ -80,7 +80,7 @@ def test_validate_potcar_pair_missing_underscore() -> None:
 ## Recording fake for MRFDerivedInputSet
 
 
-def _patch_inputset(monkeypatch, structure=None):
+def _patch_inputset(monkeypatch: pytest.MonkeyPatch, structure=None):
     """Replace MRFDerivedInputSet with a recording fake.
 
     The fake captures constructor kwargs and exposes the writable
@@ -106,7 +106,8 @@ def _patch_inputset(monkeypatch, structure=None):
         def write_input(self, output_dir=None, **kw) -> None:
             self.written = output_dir
 
-    def _fake_replace(obj, **changes):
+    def _fake_replace(obj: _FakeInputSet, **changes: object) -> _FakeInputSet:
+        """Copy the fake input set and apply the requested attribute changes."""
         new = copy.copy(obj)
         for key, value in changes.items():
             setattr(new, key, value)
@@ -168,7 +169,7 @@ def test_add_args_input_directory_positional() -> None:
 ## perturb
 
 
-def test_perturb_calls_structure_perturb(monkeypatch) -> None:
+def test_perturb_calls_structure_perturb(monkeypatch: pytest.MonkeyPatch) -> None:
     """Perturb forwards distance/frac_tol and names the output dir."""
     records = _patch_inputset(monkeypatch, structure=_make_structure())
     perturb = create_autospec(mrf_derive.structure_perturb, return_value=None)
@@ -187,7 +188,7 @@ def test_perturb_calls_structure_perturb(monkeypatch) -> None:
 ## functional
 
 
-def test_functional_sets_name_and_kwarg(monkeypatch) -> None:
+def test_functional_sets_name_and_kwarg(monkeypatch: pytest.MonkeyPatch) -> None:
     """Functional passes the choice through and names the output dir."""
     records = _patch_inputset(monkeypatch)
     result = mrf_derive.functional(_ns(functional_type="optB88-vdW"))
@@ -199,7 +200,7 @@ def test_functional_sets_name_and_kwarg(monkeypatch) -> None:
 ## supercell
 
 
-def test_supercell_scales_and_rescales(monkeypatch) -> None:
+def test_supercell_scales_and_rescales(monkeypatch: pytest.MonkeyPatch) -> None:
     """Supercell scales the structure and sets the k-point density."""
     records = _patch_inputset(monkeypatch, structure=_make_structure())
     args = _ns(supercell_size="2x1x1", kpoint_density=8000)
@@ -214,7 +215,7 @@ def test_supercell_scales_and_rescales(monkeypatch) -> None:
 ## kpoints
 
 
-def test_kpoints_grid_path(monkeypatch) -> None:
+def test_kpoints_grid_path(monkeypatch: pytest.MonkeyPatch) -> None:
     """--grid builds an explicit Kpoints from the grid string."""
     records = _patch_inputset(monkeypatch)
     args = _ns(grid="1x1x5", density=10000)
@@ -226,7 +227,7 @@ def test_kpoints_grid_path(monkeypatch) -> None:
     assert result["inputsets"] == [records[0]]
 
 
-def test_kpoints_density_path(monkeypatch) -> None:
+def test_kpoints_density_path(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without --grid, the density is passed to the inputset."""
     records = _patch_inputset(monkeypatch)
     args = _ns(grid=None, density=8000)
@@ -240,7 +241,7 @@ def test_kpoints_density_path(monkeypatch) -> None:
 ## scf
 
 
-def test_scf_sets_static_incar(monkeypatch) -> None:
+def test_scf_sets_static_incar(monkeypatch: pytest.MonkeyPatch) -> None:
     """SCF sets the static-calculation INCAR overrides."""
     records = _patch_inputset(monkeypatch)
     result = mrf_derive.scf(_ns())
@@ -256,7 +257,7 @@ def test_scf_sets_static_incar(monkeypatch) -> None:
 ## relax
 
 
-def test_relax_position_only(monkeypatch) -> None:
+def test_relax_position_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """Position-only relaxation maps ISIF and sets the relax overrides."""
     records = _patch_inputset(monkeypatch)
     args = _ns(isif="RELAX_POS", auto_encut=False)
@@ -274,7 +275,7 @@ def test_relax_position_only(monkeypatch) -> None:
     assert result["inputsets"] == [records[0]]
 
 
-def test_relax_auto_encut_shape_volume(monkeypatch) -> None:
+def test_relax_auto_encut_shape_volume(monkeypatch: pytest.MonkeyPatch) -> None:
     """Shape/volume relaxation bumps ENCUT to 550 and warns."""
     records = _patch_inputset(monkeypatch)
     args = _ns(isif="RELAX_POS_SHAPE_VOL", auto_encut=True)
@@ -284,7 +285,7 @@ def test_relax_auto_encut_shape_volume(monkeypatch) -> None:
     assert records[0].kwargs["user_incar_settings"]["ENCUT"] == 550.0
 
 
-def test_relax_auto_encut_fixed(monkeypatch) -> None:
+def test_relax_auto_encut_fixed(monkeypatch: pytest.MonkeyPatch) -> None:
     """Fixed shape/volume relaxation sets ENCUT to 500 and warns."""
     records = _patch_inputset(monkeypatch)
     args = _ns(isif="RELAX_POS", auto_encut=True)
@@ -297,7 +298,7 @@ def test_relax_auto_encut_fixed(monkeypatch) -> None:
 ## incar
 
 
-def test_incar_sets_and_unsets(monkeypatch) -> None:
+def test_incar_sets_and_unsets(monkeypatch: pytest.MonkeyPatch) -> None:
     """PARAM:VALUE pairs become overrides; VALUE=None removes a tag."""
     records = _patch_inputset(monkeypatch)
     args = _ns(parameters=["ENCUT:520", "ISMEAR:None"])
@@ -310,7 +311,7 @@ def test_incar_sets_and_unsets(monkeypatch) -> None:
     assert result["inputsets"] == [records[0]]
 
 
-def test_incar_no_parameters_warns(monkeypatch) -> None:
+def test_incar_no_parameters_warns(monkeypatch: pytest.MonkeyPatch) -> None:
     """A None parameters value warns and produces a copy."""
     records = _patch_inputset(monkeypatch)
     args = _ns(parameters=None)
@@ -343,7 +344,7 @@ def test_potcar_sets_config(
     assert inputset.name == name
 
 
-def test_potcar_empty_warns(monkeypatch) -> None:
+def test_potcar_empty_warns(monkeypatch: pytest.MonkeyPatch) -> None:
     """No POTCAR settings warns and uses the bare POTCAR suffix."""
     records = _patch_inputset(monkeypatch)
     args = _ns(parameters=[])
@@ -352,14 +353,14 @@ def test_potcar_empty_warns(monkeypatch) -> None:
     assert records[0].name == "POTCAR"
 
 
-def test_potcar_missing_colon_raises(monkeypatch) -> None:
+def test_potcar_missing_colon_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     """An override without a colon is rejected."""
     _patch_inputset(monkeypatch)
     with pytest.raises(ValueError, match="Invalid POTCAR setting"):
         mrf_derive.potcar(_ns(parameters=["LiLi_sv"]))
 
 
-def test_potcar_empty_value_raises(monkeypatch) -> None:
+def test_potcar_empty_value_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     """An empty POTCAR value is rejected."""
     _patch_inputset(monkeypatch)
     with pytest.raises(ValueError, match="Empty POTCAR value"):
@@ -369,7 +370,7 @@ def test_potcar_empty_value_raises(monkeypatch) -> None:
 ## fix
 
 
-def test_fix_applies_constraints(monkeypatch) -> None:
+def test_fix_applies_constraints(monkeypatch: pytest.MonkeyPatch) -> None:
     """Constraints are applied to matching species."""
     structure = _make_structure()
     records = _patch_inputset(monkeypatch, structure=structure)
@@ -391,7 +392,7 @@ def test_fix_applies_constraints(monkeypatch) -> None:
     assert result["inputsets"] == [records[0]]
 
 
-def test_fix_bad_syntax_raises(monkeypatch) -> None:
+def test_fix_bad_syntax_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     """A non-dict string raises a parse error."""
     _patch_inputset(monkeypatch, structure=_make_structure())
     args = _ns(constraints="not a dict", discard_previous=False)
@@ -399,7 +400,7 @@ def test_fix_bad_syntax_raises(monkeypatch) -> None:
         mrf_derive.fix(args)
 
 
-def test_fix_non_dict_raises(monkeypatch) -> None:
+def test_fix_non_dict_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     """A parseable but non-dict literal is rejected."""
     _patch_inputset(monkeypatch, structure=_make_structure())
     args = _ns(constraints="[1, 2, 3]", discard_previous=False)
@@ -407,7 +408,7 @@ def test_fix_non_dict_raises(monkeypatch) -> None:
         mrf_derive.fix(args)
 
 
-def test_fix_wrong_length_raises(monkeypatch) -> None:
+def test_fix_wrong_length_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     """A constraint list of the wrong length is rejected."""
     _patch_inputset(monkeypatch, structure=_make_structure())
     args = _ns(constraints="{'Na': [True, True]}", discard_previous=False)
@@ -415,7 +416,7 @@ def test_fix_wrong_length_raises(monkeypatch) -> None:
         mrf_derive.fix(args)
 
 
-def test_fix_keeps_existing_warns(monkeypatch) -> None:
+def test_fix_keeps_existing_warns(monkeypatch: pytest.MonkeyPatch) -> None:
     """Constraints on non-target species are kept (with a warning)."""
     structure = _make_structure()
     # Pre-existing constraint on a C site (index 2), which the new
@@ -437,7 +438,7 @@ def test_fix_keeps_existing_warns(monkeypatch) -> None:
     assert c_sites[0].properties["selective_dynamics"] == [False, False, False]
 
 
-def test_fix_discard_previous(monkeypatch) -> None:
+def test_fix_discard_previous(monkeypatch: pytest.MonkeyPatch) -> None:
     """--discard_previous clears constraints on non-target species."""
     structure = _make_structure()
     # Same pre-existing constraint as the keep test, but discard_previous
@@ -473,7 +474,7 @@ def _strain_args(**over):
     return argparse.Namespace(**base)
 
 
-def test_strain_percent_multi_step(monkeypatch) -> None:
+def test_strain_percent_multi_step(monkeypatch: pytest.MonkeyPatch) -> None:
     """Percent values are converted to relative strain and enumerated."""
     records = _patch_inputset(monkeypatch, structure=_make_structure())
     args = _strain_args(amin="98%", amax="100%", asteps=2)
@@ -490,7 +491,7 @@ def test_strain_percent_multi_step(monkeypatch) -> None:
     assert records[0].structure.lattice.a == pytest.approx(4.0)
 
 
-def test_strain_absolute(monkeypatch) -> None:
+def test_strain_absolute(monkeypatch: pytest.MonkeyPatch) -> None:
     """Absolute values are normalised by the initial lattice parameter."""
     _patch_inputset(monkeypatch, structure=_make_structure())
     args = _strain_args(amin="8.0", amax="8.0", asteps=1)
@@ -501,7 +502,7 @@ def test_strain_absolute(monkeypatch) -> None:
     assert outputs[0].structure.lattice.a == pytest.approx(8.0)
 
 
-def test_strain_selective_dynamics(monkeypatch) -> None:
+def test_strain_selective_dynamics(monkeypatch: pytest.MonkeyPatch) -> None:
     """--selective-dynamics is applied to every site before straining."""
     structure = _make_structure()
     _patch_inputset(monkeypatch, structure=structure)
@@ -515,7 +516,7 @@ def test_strain_selective_dynamics(monkeypatch) -> None:
 ## delete
 
 
-def test_delete_removes_species(monkeypatch) -> None:
+def test_delete_removes_species(monkeypatch: pytest.MonkeyPatch) -> None:
     """Matching species are removed and the output dir is named."""
     structure = _make_structure()
     records = _patch_inputset(monkeypatch, structure=structure)
@@ -528,7 +529,7 @@ def test_delete_removes_species(monkeypatch) -> None:
     assert result["inputsets"] == [records[0]]
 
 
-def test_delete_missing_species_warns(monkeypatch) -> None:
+def test_delete_missing_species_warns(monkeypatch: pytest.MonkeyPatch) -> None:
     """Deleting a species that is absent warns and keeps the structure."""
     structure = _make_structure()
     records = _patch_inputset(monkeypatch, structure=structure)
@@ -542,7 +543,7 @@ def test_delete_missing_species_warns(monkeypatch) -> None:
 ## insert
 
 
-def _patch_transformer(monkeypatch, structures):
+def _patch_transformer(monkeypatch: pytest.MonkeyPatch, structures):
     """Replace InsertMoleculeTransformation with a recording fake."""
     instances: list = []
 
@@ -560,7 +561,7 @@ def _patch_transformer(monkeypatch, structures):
     return instances
 
 
-def test_insert_write_path(monkeypatch) -> None:
+def test_insert_write_path(monkeypatch: pytest.MonkeyPatch) -> None:
     """Insert writes one inputset per returned structure."""
     host = _make_structure()
     _patch_inputset(monkeypatch, structure=host)
@@ -581,7 +582,7 @@ def test_insert_write_path(monkeypatch) -> None:
     assert [i.name for i in result["inputsets"]] == ["ins.Li.0", "ins.Li.1"]
 
 
-def test_insert_no_matcher(monkeypatch) -> None:
+def test_insert_no_matcher(monkeypatch: pytest.MonkeyPatch) -> None:
     """--no-matcher passes matcher=None to the transformation."""
     _patch_inputset(monkeypatch, structure=_make_structure())
     instances = _patch_transformer(monkeypatch, [_make_structure()])
@@ -594,7 +595,9 @@ def test_insert_no_matcher(monkeypatch) -> None:
     assert instances[0].kwargs["matcher"] is None
 
 
-def test_insert_count_prints(monkeypatch, capsys) -> None:
+def test_insert_count_prints(
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """--count prints the number of structures and writes nothing."""
     _patch_inputset(monkeypatch, structure=_make_structure())
     _patch_transformer(monkeypatch, [_make_structure(), _make_structure()])
@@ -637,14 +640,14 @@ def _derive_args(input_dir, **over) -> argparse.Namespace:
     return base
 
 
-def test_derive_missing_input_dir(tmp_path) -> None:
+def test_derive_missing_input_dir(tmp_path: Path) -> None:
     """A non-existent input directory is rejected."""
     args = _derive_args(tmp_path / "nope")
     with pytest.raises(ValueError, match="Input path does not exist"):
         mrf_derive.derive(args)
 
 
-def test_derive_refuses_running(tmp_path) -> None:
+def test_derive_refuses_running(tmp_path: Path) -> None:
     """A RUNNING file blocks the run unless forced."""
     (tmp_path / "RUNNING").write_text("")
     args = _derive_args(tmp_path)
@@ -652,7 +655,7 @@ def test_derive_refuses_running(tmp_path) -> None:
         mrf_derive.derive(args)
 
 
-def test_derive_force_running(tmp_path) -> None:
+def test_derive_force_running(tmp_path: Path) -> None:
     """--force_running bypasses the RUNNING check."""
     (tmp_path / "RUNNING").write_text("")
     ins = _DeriveInputSet("SCF")
@@ -662,7 +665,7 @@ def test_derive_force_running(tmp_path) -> None:
     assert ins.written is not None
 
 
-def test_derive_empty_output(tmp_path) -> None:
+def test_derive_empty_output(tmp_path: Path) -> None:
     """An empty --output is rejected."""
     ins = _DeriveInputSet("SCF")
     args = _derive_args(tmp_path, output="",
@@ -679,7 +682,11 @@ def test_derive_empty_output(tmp_path) -> None:
      ({'subdir': 'sub'}, os.path.join('run.SCF', 'sub'))],
     ids=['default', 'explicit-output', 'prefix', 'subdir'],
 )
-def test_derive_single_output_path(tmp_path, monkeypatch, overrides, expected) -> None:
+def test_derive_single_output_path(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        overrides,
+        expected) -> None:
     """Output options select the destination of a single derived input set."""
     run = tmp_path / "run"
     run.mkdir()
@@ -691,7 +698,7 @@ def test_derive_single_output_path(tmp_path, monkeypatch, overrides, expected) -
     assert ins.written == expected
 
 
-def test_derive_multiple_output(tmp_path, monkeypatch) -> None:
+def test_derive_multiple_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Multiple inputsets are written under --output/<prefix><name>."""
     run = tmp_path / "run"
     run.mkdir()
@@ -706,7 +713,7 @@ def test_derive_multiple_output(tmp_path, monkeypatch) -> None:
 
 
 @pytest.fixture
-def nonempty_derive_output(tmp_path, monkeypatch):
+def nonempty_derive_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """An input run and occupied output directory for overwrite-policy tests."""
     run = tmp_path / "run"
     run.mkdir()

@@ -16,6 +16,8 @@ from __future__ import annotations
 import gzip
 import warnings
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -103,7 +105,7 @@ def test_dedup_lines() -> None:
 # --- Vasplog ----------------------------------------------------------------
 
 
-def test_vasplog_parses_warnings(tmp_path) -> None:
+def test_vasplog_parses_warnings(tmp_path: Path) -> None:
     """Known warning lines are classified by name."""
     path = tmp_path / "stdout"
     path.write_text(
@@ -118,7 +120,7 @@ def test_vasplog_parses_warnings(tmp_path) -> None:
     assert vplog.warnings["zbrent"].count == 1
 
 
-def test_vasplog_excludes_false_positives(tmp_path) -> None:
+def test_vasplog_excludes_false_positives(tmp_path: Path) -> None:
     """Lines matching an exclude pattern are not classified."""
     path = tmp_path / "stdout"
     path.write_text("kinetic energy error for atom=1\nsome normal text\n")
@@ -126,7 +128,7 @@ def test_vasplog_excludes_false_positives(tmp_path) -> None:
     assert not vplog.warnings.has("unclassified")
 
 
-def test_vasplog_parses_progress(tmp_path) -> None:
+def test_vasplog_parses_progress(tmp_path: Path) -> None:
     """Progress lines are classified under their progress type."""
     path = tmp_path / "stdout"
     path.write_text("DAV:  1  -0.47E+03  0.12E-01 -0.11E+00\n")
@@ -134,7 +136,7 @@ def test_vasplog_parses_progress(tmp_path) -> None:
     assert vplog.progress.has("00SCF")
 
 
-def test_vasp_log_files_prefers_non_outcar(tmp_path) -> None:
+def test_vasp_log_files_prefers_non_outcar(tmp_path: Path) -> None:
     """OUTCAR is excluded when another log file is present."""
     (tmp_path / "slurm-1.out").write_text("a")
     (tmp_path / "OUTCAR").write_text("b")
@@ -145,14 +147,14 @@ def test_vasp_log_files_prefers_non_outcar(tmp_path) -> None:
     assert "INCAR" not in names
 
 
-def test_vasp_log_files_outcar_only(tmp_path) -> None:
+def test_vasp_log_files_outcar_only(tmp_path: Path) -> None:
     """OUTCAR is returned when it is the only log file."""
     (tmp_path / "OUTCAR").write_text("b")
     names = [f.name for f in Vasplog.vasp_log_files(str(tmp_path))]
     assert names == ["OUTCAR"]
 
 
-def test_vasp_log_files_prefers_non_compressed_outcar(tmp_path) -> None:
+def test_vasp_log_files_prefers_non_compressed_outcar(tmp_path: Path) -> None:
     """A compressed OUTCAR is excluded when another log is present."""
     (tmp_path / "slurm-1.out").write_text("a")
     with gzip.open(tmp_path / "OUTCAR.gz", "wb") as f_out:
@@ -162,7 +164,7 @@ def test_vasp_log_files_prefers_non_compressed_outcar(tmp_path) -> None:
     assert "OUTCAR.gz" not in names
 
 
-def test_vasp_log_files_compressed_outcar_only(tmp_path) -> None:
+def test_vasp_log_files_compressed_outcar_only(tmp_path: Path) -> None:
     """A compressed OUTCAR is used when it is the only log file."""
     with gzip.open(tmp_path / "OUTCAR.gz", "wb") as f_out:
         f_out.write(b"b")
@@ -173,7 +175,7 @@ def test_vasp_log_files_compressed_outcar_only(tmp_path) -> None:
 # --- read_outcar_timing_stats (synthetic) ------------------------------------
 
 
-def test_read_outcar_timing_stats_synthetic(tmp_path) -> None:
+def test_read_outcar_timing_stats_synthetic(tmp_path: Path) -> None:
     """Timing statistics stream from an OUTCAR file."""
     path = tmp_path / "OUTCAR"
     path.write_text(

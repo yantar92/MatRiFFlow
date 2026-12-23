@@ -13,6 +13,7 @@ SpacegroupAnalyzer calls (see tests/conftest.py).
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -117,7 +118,7 @@ def test_fill_only_clones_selected_elements() -> None:
     assert symbols.count("Cl") == 1  # untouched
 
 
-def test_fill_accepts_structure_path(tmp_path) -> None:
+def test_fill_accepts_structure_path(tmp_path: Path) -> None:
     """A path string is read through Structure.from_file."""
     structure = Structure(Lattice.cubic(4.0), ["Na"], [[0.0, 0.0, 0.0]])
     path = tmp_path / "struct.cif"
@@ -252,7 +253,7 @@ def test_clone_is_one_to_many(host) -> None:
     assert SymmetryCloneTransformation(host).is_one_to_many is True
 
 
-def test_clone_apply_accepts_structure_path(tmp_path) -> None:
+def test_clone_apply_accepts_structure_path(tmp_path: Path) -> None:
     """A path string is read through Structure.from_file."""
     structure = Structure(Lattice.cubic(4.0), ["Na"], [[0.1, 0.2, 0.3]])
     path = tmp_path / "struct.cif"

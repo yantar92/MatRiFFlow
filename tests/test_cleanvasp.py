@@ -11,6 +11,7 @@ from __future__ import annotations
 import gzip
 import warnings
 from pathlib import Path
+from unittest.mock import Mock, call, create_autospec
 
 import pytest
 from pymatgen.io.vasp.inputs import BadIncarWarning
@@ -51,7 +52,7 @@ def test_directory_contains_vasp_outputp_nonempty_outcar_is_true(tmp_path: Path)
 
 
 def test_directory_contains_vasp_outputp_neb_recursion(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """With a NEB layout, output in a numbered subdir counts."""
     (tmp_path / "INCAR").write_text("IMAGES = 3\n")
@@ -303,11 +304,12 @@ def test_directory_converged_p_no_output(tmp_path: Path) -> None:
     ],
 )
 def test_directory_converged_p_flags(
-    monkeypatch, tmp_path: Path, electronic, ionic, manual, expected
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, electronic, ionic, manual, expected
 ) -> None:
     """directory_converged_p ANDs the three convergence flags."""
     monkeypatch.setattr(
-        clean_mod, "directory_contains_vasp_outputp", lambda path: True
+        clean_mod, "directory_contains_vasp_outputp",
+        create_autospec(clean_mod.directory_contains_vasp_outputp, return_value=True),
     )
 
     class _FakeVaspDir:
@@ -336,7 +338,9 @@ def test_check_incar_missing_incar(tmp_path: Path) -> None:
 # --- put_vdw_kernel ---------------------------------------------------------
 
 
-def test_put_vdw_kernel_copies_from_vasp_path(monkeypatch, tmp_path: Path) -> None:
+def test_put_vdw_kernel_copies_from_vasp_path(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """A kernel at $VASP_PATH/vdw_kernel.bindat is copied into PATH."""
     vasp = tmp_path / "vasp"
     vasp.mkdir()
@@ -346,7 +350,9 @@ def test_put_vdw_kernel_copies_from_vasp_path(monkeypatch, tmp_path: Path) -> No
     assert (tmp_path / "vdw_kernel.bindat").read_text() == "kernel"
 
 
-def test_put_vdw_kernel_falls_back_to_testsuite(monkeypatch, tmp_path: Path) -> None:
+def test_put_vdw_kernel_falls_back_to_testsuite(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """A missing top-level kernel falls back to the testsuite path."""
     vasp = tmp_path / "vasp"
     suite = vasp / "testsuite" / "tests" / "CuC_vdW"
@@ -357,7 +363,7 @@ def test_put_vdw_kernel_falls_back_to_testsuite(monkeypatch, tmp_path: Path) -> 
     assert (tmp_path / "vdw_kernel.bindat").read_text() == "kernel2"
 
 
-def test_put_vdw_kernel_warns_when_missing(monkeypatch, tmp_path: Path) -> None:
+def test_put_vdw_kernel_warns_when_missing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """No kernel anywhere emits a warning and copies nothing."""
     vasp = tmp_path / "vasp"
     vasp.mkdir()
@@ -411,11 +417,17 @@ class _FakePotcar:
 
 
 def _install_potcar_fakes(
-    monkeypatch, *, symbol_map=None, is_neb=False, pad_size=50
-) -> None:
+        monkeypatch: pytest.MonkeyPatch, *,
+        symbol_map: dict[str, str] | None = None,
+        is_neb: bool = False,
+        pad_size: int = 50) -> None:
     """Replace nebp/potcar_symbols_map/Poscar/Potcar with deterministic fakes."""
-    monkeypatch.setattr(clean_mod, "nebp", lambda path: is_neb)
-    monkeypatch.setattr(clean_mod, "potcar_symbols_map", lambda path: symbol_map or {})
+    monkeypatch.setattr(clean_mod, "nebp", create_autospec(clean_mod.nebp, return_value=is_neb))
+    symbols: dict[str, str] = symbol_map or {}
+    monkeypatch.setattr(
+        clean_mod, "potcar_symbols_map",
+        create_autospec(clean_mod.potcar_symbols_map, return_value=symbols),
+    )
     monkeypatch.setattr(clean_mod, "POTCAR_FUNCTIONAL_DEFAULT", "PBE")
     monkeypatch.setattr(clean_mod, "Poscar", _FakePoscar)
     monkeypatch.setattr(_FakePotcar, "pad_size", pad_size)
@@ -428,7 +440,7 @@ def test_generate_potcar_no_poscar(tmp_path: Path) -> None:
     assert not (tmp_path / "POTCAR").exists()
 
 
-def test_generate_potcar_neb_fallback(monkeypatch, tmp_path: Path) -> None:
+def test_generate_potcar_neb_fallback(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A NEB layout uses 00/POSCAR when there is no top-level POSCAR."""
     (tmp_path / "00").mkdir()
     (tmp_path / "00" / "POSCAR").write_text("neb poscar")
@@ -449,11 +461,11 @@ def test_generate_potcar_neb_fallback(monkeypatch, tmp_path: Path) -> None:
     assert (tmp_path / "POTCAR").exists()
 
 
-def test_generate_potcar_keep_existing(monkeypatch, tmp_path: Path) -> None:
+def test_generate_potcar_keep_existing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """keep_existing=True leaves an existing POTCAR untouched."""
     (tmp_path / "POSCAR").write_text("poscar")
     (tmp_path / "POTCAR").write_text("existing")
-    monkeypatch.setattr(clean_mod, "nebp", lambda path: False)
+    monkeypatch.setattr(clean_mod, "nebp", create_autospec(clean_mod.nebp, return_value=False))
 
     class _BoomPoscar:
         @classmethod
@@ -466,7 +478,7 @@ def test_generate_potcar_keep_existing(monkeypatch, tmp_path: Path) -> None:
     assert (tmp_path / "POTCAR").read_text() == "existing"
 
 
-def test_generate_potcar_fresh(monkeypatch, tmp_path: Path) -> None:
+def test_generate_potcar_fresh(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Without an existing POTCAR, the mapped symbol is written fresh."""
     (tmp_path / "POSCAR").write_text("poscar")
     _install_potcar_fakes(monkeypatch, symbol_map={"Li": "Li_sv"})
@@ -475,7 +487,9 @@ def test_generate_potcar_fresh(monkeypatch, tmp_path: Path) -> None:
     assert not (tmp_path / "POTCAR.old").exists()
 
 
-def test_generate_potcar_uses_element_when_no_mapping(monkeypatch, tmp_path: Path) -> None:
+def test_generate_potcar_uses_element_when_no_mapping(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """An element absent from the symbol map is written as-is."""
     (tmp_path / "POSCAR").write_text("poscar")
     _install_potcar_fakes(monkeypatch, symbol_map={"W": "W_sv"})
@@ -483,7 +497,9 @@ def test_generate_potcar_uses_element_when_no_mapping(monkeypatch, tmp_path: Pat
     assert (tmp_path / "POTCAR").read_text().startswith("SYMS=Li\n")
 
 
-def test_generate_potcar_update_changed_symbols(monkeypatch, tmp_path: Path) -> None:
+def test_generate_potcar_update_changed_symbols(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """A POTCAR whose symbols change is updated and warns."""
     (tmp_path / "POSCAR").write_text("poscar")
     (tmp_path / "POTCAR").write_text("SYMS=Li\n" + "x" * 50)
@@ -493,7 +509,7 @@ def test_generate_potcar_update_changed_symbols(monkeypatch, tmp_path: Path) -> 
     assert (tmp_path / "POTCAR.old").exists()
 
 
-def test_generate_potcar_unchanged(monkeypatch, tmp_path: Path) -> None:
+def test_generate_potcar_unchanged(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Identical symbols and size remove the .old backup without warning."""
     (tmp_path / "POSCAR").write_text("poscar")
     (tmp_path / "POTCAR").write_text("SYMS=Li_sv\n" + "x" * 50)
@@ -504,7 +520,9 @@ def test_generate_potcar_unchanged(monkeypatch, tmp_path: Path) -> None:
     assert not (tmp_path / "POTCAR.old").exists()
 
 
-def test_generate_potcar_update_same_symbols(monkeypatch, tmp_path: Path) -> None:
+def test_generate_potcar_update_same_symbols(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """A size change with identical symbols keeps the backup, no warning."""
     (tmp_path / "POSCAR").write_text("poscar")
     (tmp_path / "POTCAR").write_text("SYMS=Li_sv\n" + "x" * 10)
@@ -519,41 +537,40 @@ def test_generate_potcar_update_same_symbols(monkeypatch, tmp_path: Path) -> Non
 
 
 @pytest.fixture
-def preparation_calls(monkeypatch) -> tuple[list[str], list[bool]]:
-    """Record preparation steps and forwarded POTCAR keep flags."""
-    calls: list[str] = []
-    for fn in (
-        "check_incar",
-        "contcar_to_poscar",
-        "clean_vasp_inputs",
-        "put_vdw_kernel",
-        "clear_vasp_outputs",
+def preparation_calls(monkeypatch: pytest.MonkeyPatch) -> Mock:
+    """Record calls to the individual VASP preparation steps."""
+    calls = Mock()
+    for step in (
+        check_incar,
+        contcar_to_poscar,
+        clean_vasp_inputs,
+        generate_potcar,
+        put_vdw_kernel,
+        clear_vasp_outputs,
     ):
-        monkeypatch.setattr(clean_mod, fn, lambda path, fn=fn: calls.append(fn))
-    generated = []
-    monkeypatch.setattr(
-        clean_mod, "generate_potcar", lambda path, keep: generated.append(keep)
-    )
-    return calls, generated
+        replacement = create_autospec(step, return_value=None)
+        calls.attach_mock(replacement, step.__name__)
+        monkeypatch.setattr(clean_mod, step.__name__, replacement)
+    return calls
 
 
-def test_prepare_vasp_dir_calls_sequence(preparation_calls, tmp_path: Path) -> None:
+def test_prepare_vasp_dir_calls_sequence(preparation_calls: Mock, tmp_path: Path) -> None:
     """Each preparation step runs in the expected order."""
-    calls, generated = preparation_calls
-    prepare_vasp_dir(str(tmp_path))
-    assert calls == [
-        "check_incar",
-        "contcar_to_poscar",
-        "clean_vasp_inputs",
-        "put_vdw_kernel",
-        "clear_vasp_outputs",
+    path = str(tmp_path)
+    prepare_vasp_dir(path)
+    assert preparation_calls.mock_calls == [
+        call.check_incar(path),
+        call.contcar_to_poscar(path),
+        call.clean_vasp_inputs(path),
+        call.generate_potcar(path, False),
+        call.put_vdw_kernel(path),
+        call.clear_vasp_outputs(path),
     ]
-    assert generated == [False]
 
 
-def test_prepare_vasp_dir_keep_flags(preparation_calls, tmp_path: Path) -> None:
+def test_prepare_vasp_dir_keep_flags(preparation_calls: Mock, tmp_path: Path) -> None:
     """keep_poscar skips contcar_to_poscar; keep_potcar is forwarded."""
-    calls, generated = preparation_calls
-    prepare_vasp_dir(str(tmp_path), keep_potcar=True, keep_poscar=True)
-    assert "contcar_to_poscar" not in calls
-    assert generated == [True]
+    path = str(tmp_path)
+    prepare_vasp_dir(path, keep_potcar=True, keep_poscar=True)
+    preparation_calls.contcar_to_poscar.assert_not_called()
+    preparation_calls.generate_potcar.assert_called_once_with(path, True)

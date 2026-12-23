@@ -9,7 +9,8 @@
 from __future__ import annotations
 
 import argparse
-from unittest.mock import call, create_autospec
+from pathlib import Path
+from unittest.mock import call, create_autospec, patch
 
 import pytest
 
@@ -136,14 +137,16 @@ def test_parse_args_example_config_path() -> None:
 # --- _write_example_config --------------------------------------------------
 
 
-def test_write_example_config_stdout(monkeypatch, capsys) -> None:
+def test_write_example_config_stdout(
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """Writing to '-' emits the bundled content to stdout verbatim."""
     monkeypatch.setattr(gorun, "read_example_config", lambda: "[cluster.names]\n")
     assert gorun._write_example_config("-") == 0
     assert capsys.readouterr().out == "[cluster.names]\n"
 
 
-def test_write_example_config_file(monkeypatch, tmp_path) -> None:
+def test_write_example_config_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Writing to a path stores the bundled content in that file."""
     monkeypatch.setattr(gorun, "read_example_config", lambda: "[cluster.names]\n")
     dest = tmp_path / "gorun.toml"
@@ -154,7 +157,7 @@ def test_write_example_config_file(monkeypatch, tmp_path) -> None:
 # --- _make_vasp_adapter -----------------------------------------------------
 
 
-def test_make_vasp_adapter_incar_parsing(monkeypatch) -> None:
+def test_make_vasp_adapter_incar_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
     """--incar KEY:VAL pairs are parsed into an incar_mods dict."""
     adapter = create_autospec(gorun.VaspAdapter, return_value="adapter")
     monkeypatch.setattr(gorun, "VaspAdapter", adapter)
@@ -164,25 +167,25 @@ def test_make_vasp_adapter_incar_parsing(monkeypatch) -> None:
     assert adapter.call_args.kwargs["incar_mods"] == {"ALGO": "Normal", "NELM": "200"}
 
 
-def test_make_vasp_adapter_legacy_keep_flags(monkeypatch) -> None:
+def test_make_vasp_adapter_legacy_keep_flags(monkeypatch: pytest.MonkeyPatch) -> None:
     """--keep-potcar / --keep-poscar map to the --keep list."""
-    monkeypatch.setattr(gorun, "VaspAdapter", lambda **kwargs: "adapter")
+    monkeypatch.setattr(gorun, "VaspAdapter", create_autospec(gorun.VaspAdapter, return_value="adapter"))
     ns = gorun._parse_args(["vasp", "--keep-potcar", "--keep-poscar"])
     gorun._make_vasp_adapter(ns)
     assert set(ns.keep) == {"POTCAR", "POSCAR"}
 
 
-def test_make_vasp_adapter_keep_merges_with_legacy(monkeypatch) -> None:
+def test_make_vasp_adapter_keep_merges_with_legacy(monkeypatch: pytest.MonkeyPatch) -> None:
     """An explicit --keep coexists with the legacy keep flags."""
-    monkeypatch.setattr(gorun, "VaspAdapter", lambda **kwargs: "adapter")
+    monkeypatch.setattr(gorun, "VaspAdapter", create_autospec(gorun.VaspAdapter, return_value="adapter"))
     ns = gorun._parse_args(["vasp", "--keep", "WAVECAR", "--keep-potcar"])
     gorun._make_vasp_adapter(ns)
     assert set(ns.keep) == {"WAVECAR", "POTCAR"}
 
 
-def test_make_vasp_adapter_invalid_incar_exits(monkeypatch) -> None:
+def test_make_vasp_adapter_invalid_incar_exits(monkeypatch: pytest.MonkeyPatch) -> None:
     """A --incar item without a colon exits with code 1."""
-    monkeypatch.setattr(gorun, "VaspAdapter", lambda **kwargs: "adapter")
+    monkeypatch.setattr(gorun, "VaspAdapter", create_autospec(gorun.VaspAdapter, return_value="adapter"))
     ns = gorun._parse_args(["vasp", "--incar", "NO_COLON"])
     with pytest.raises(SystemExit) as exc:
         gorun._make_vasp_adapter(ns)
@@ -192,7 +195,7 @@ def test_make_vasp_adapter_invalid_incar_exits(monkeypatch) -> None:
 # --- _make_mace_adapter -----------------------------------------------------
 
 
-def test_make_mace_adapter_section_routing(monkeypatch) -> None:
+def test_make_mace_adapter_section_routing(monkeypatch: pytest.MonkeyPatch) -> None:
     """SECTION.KEY:VAL routes to a section; bare KEY:VAL routes to None."""
     adapter = create_autospec(gorun.MaceMultiheadFinetuneAdapter, return_value="adapter")
     monkeypatch.setattr(gorun, "MaceMultiheadFinetuneAdapter", adapter)
@@ -207,10 +210,11 @@ def test_make_mace_adapter_section_routing(monkeypatch) -> None:
     }
 
 
-def test_make_mace_adapter_invalid_incar_exits(monkeypatch) -> None:
+def test_make_mace_adapter_invalid_incar_exits(monkeypatch: pytest.MonkeyPatch) -> None:
     """A mace --incar item without a colon exits with code 1."""
     monkeypatch.setattr(
-        gorun, "MaceMultiheadFinetuneAdapter", lambda **kwargs: "adapter"
+        gorun, "MaceMultiheadFinetuneAdapter",
+        create_autospec(gorun.MaceMultiheadFinetuneAdapter, return_value="adapter"),
     )
     ns = gorun._parse_args(["mace-finetune", "--incar", "NO_COLON"])
     with pytest.raises(SystemExit) as exc:
@@ -263,7 +267,7 @@ def test_fill_namespace_defaults_atat_local_kpoints_placeholder() -> None:
 # --- _dispatch_namespace ----------------------------------------------------
 
 
-def test_dispatch_namespace_multiple_dirs(monkeypatch, tmp_path) -> None:
+def test_dispatch_namespace_multiple_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """--dir dispatches once per directory, resolving relative paths."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / "a").mkdir()
@@ -278,7 +282,9 @@ def test_dispatch_namespace_multiple_dirs(monkeypatch, tmp_path) -> None:
     ]
 
 
-def test_dispatch_namespace_missing_dir_skips(monkeypatch, tmp_path) -> None:
+def test_dispatch_namespace_missing_dir_skips(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """A non-existent --dir is skipped with a warning, not an error."""
     monkeypatch.chdir(tmp_path)
     dispatch = create_autospec(gorun._dispatch_single, return_value=0)
@@ -288,7 +294,9 @@ def test_dispatch_namespace_missing_dir_skips(monkeypatch, tmp_path) -> None:
     dispatch.assert_not_called()
 
 
-def test_dispatch_namespace_continues_on_error(monkeypatch, tmp_path) -> None:
+def test_dispatch_namespace_continues_on_error(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """A failing directory is reported and does not stop the loop."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / "a").mkdir()
@@ -305,7 +313,9 @@ def test_dispatch_namespace_continues_on_error(monkeypatch, tmp_path) -> None:
     ]
 
 
-def test_dispatch_namespace_single_dir_default(monkeypatch, tmp_path) -> None:
+def test_dispatch_namespace_single_dir_default(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """Without --dir, dispatch runs once in the current directory."""
     monkeypatch.chdir(tmp_path)
     dispatch = create_autospec(gorun._dispatch_single, return_value=0)
@@ -315,31 +325,27 @@ def test_dispatch_namespace_single_dir_default(monkeypatch, tmp_path) -> None:
     dispatch.assert_called_once_with(ns, tmp_path.resolve())
 
 
-def test_run_directory_debug_reraises(monkeypatch, tmp_path) -> None:
+def test_run_directory_debug_reraises(tmp_path: Path) -> None:
     """--debug lets the underlying exception propagate with its traceback."""
-    def fake_dispatch_single(args, directory):
-        raise ValueError("boom")
-
-    monkeypatch.setattr(gorun, "_dispatch_single", fake_dispatch_single)
     ns = gorun._parse_args(["vasp", "--debug"])
-    with pytest.raises(ValueError, match="boom"):
+    with (
+        patch.object(gorun, '_dispatch_single', autospec = True, side_effect = ValueError('boom')),
+        pytest.raises(ValueError, match = 'boom'),
+    ):
         gorun._run_directory(ns, tmp_path)
 
 
-def test_run_directory_swallows_by_default(monkeypatch, tmp_path) -> None:
+def test_run_directory_swallows_by_default(tmp_path: Path) -> None:
     """Without --debug an exception is reported and converted to exit code 1."""
-    def fake_dispatch_single(args, directory):
-        raise ValueError("boom")
-
-    monkeypatch.setattr(gorun, "_dispatch_single", fake_dispatch_single)
     ns = gorun._parse_args(["vasp"])
-    assert gorun._run_directory(ns, tmp_path) == 1
+    with patch.object(gorun, '_dispatch_single', autospec = True, side_effect = ValueError('boom')):
+        assert gorun._run_directory(ns, tmp_path) == 1
 
 
 # --- run() ------------------------------------------------------------------
 
 
-def test_run_namespace_delegation(monkeypatch) -> None:
+def test_run_namespace_delegation(monkeypatch: pytest.MonkeyPatch) -> None:
     """A Namespace is filled and passed to _dispatch_namespace."""
     dispatch = create_autospec(gorun._dispatch_namespace, return_value=0)
     monkeypatch.setattr(gorun, "_dispatch_namespace", dispatch)
@@ -348,7 +354,7 @@ def test_run_namespace_delegation(monkeypatch) -> None:
     assert dispatch.call_args.args[0].software == "vasp"
 
 
-def test_run_none_delegates_as_empty_namespace(monkeypatch) -> None:
+def test_run_none_delegates_as_empty_namespace(monkeypatch: pytest.MonkeyPatch) -> None:
     """run() with no argument behaves as an empty Namespace."""
     dispatch = create_autospec(gorun._dispatch_namespace, return_value=0)
     monkeypatch.setattr(gorun, "_dispatch_namespace", dispatch)
@@ -357,7 +363,7 @@ def test_run_none_delegates_as_empty_namespace(monkeypatch) -> None:
     assert dispatch.call_args.args[0].software == "vasp"
 
 
-def test_run_list_delegates_to_main(monkeypatch) -> None:
+def test_run_list_delegates_to_main(monkeypatch: pytest.MonkeyPatch) -> None:
     """A list argument is delegated to main() as argv."""
     main = create_autospec(gorun.main, return_value=0)
     monkeypatch.setattr(gorun, "main", main)

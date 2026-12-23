@@ -12,6 +12,7 @@ import argparse
 import io
 import os
 import time
+from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from unittest.mock import create_autospec
 
@@ -56,7 +57,7 @@ def _write_structure(dirpath: Path, x: float, filename: str = "POSCAR") -> None:
     Poscar(structure).write_file(dirpath / filename)
 
 
-def test_get_neb_summary_end_images_without_contcar(tmp_path) -> None:
+def test_get_neb_summary_end_images_without_contcar(tmp_path: Path) -> None:
     """NEB summary falls back to POSCAR for fixed end images.
 
     End images (00 and NN) are fixed endpoints that never produce a
@@ -76,7 +77,7 @@ def test_get_neb_summary_end_images_without_contcar(tmp_path) -> None:
     assert "IMAGE DISTANCES" in summary
 
 
-def test_get_neb_summary_missing_structure_in_image(tmp_path) -> None:
+def test_get_neb_summary_missing_structure_in_image(tmp_path: Path) -> None:
     """An image dir without POSCAR/CONTCAR renders N/A instead of crashing."""
     (tmp_path / "INCAR").write_text("IMAGES = 2\n")
     for name, x in (("00", 0.0), ("01", 0.1), ("02", 0.2)):
@@ -246,13 +247,13 @@ def test_details_text_cpu_without_cores() -> None:
 ## slurm_runningp
 
 
-def test_slurm_runningp_empty_queue(monkeypatch, tmp_path) -> None:
+def test_slurm_runningp_empty_queue(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """An empty slurm queue and no NEB parent means not running."""
     monkeypatch.setattr(mrf_status, '_slurm_get_queue', lambda: [])
     assert slurm_runningp(str(tmp_path)) is False
 
 
-def test_slurm_runningp_path_in_queue(monkeypatch, tmp_path) -> None:
+def test_slurm_runningp_path_in_queue(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A path present in the queue is reported as running."""
     monkeypatch.setattr(
         mrf_status,
@@ -262,7 +263,9 @@ def test_slurm_runningp_path_in_queue(monkeypatch, tmp_path) -> None:
     assert slurm_runningp(str(tmp_path)) is True
 
 
-def test_slurm_runningp_neb_parent_recursion(monkeypatch, tmp_path) -> None:
+def test_slurm_runningp_neb_parent_recursion(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """A numbered dir under a NEB parent recurses to the parent."""
     parent = tmp_path / 'neb'
     parent.mkdir()
@@ -279,7 +282,7 @@ def test_slurm_runningp_neb_parent_recursion(monkeypatch, tmp_path) -> None:
 ## custom_showwarning
 
 
-def test_custom_showwarning_prints_category_and_message(capsys) -> None:
+def test_custom_showwarning_prints_category_and_message(capsys: pytest.CaptureFixture[str]) -> None:
     """The warning printer includes the category name and message."""
     custom_showwarning('boom', UserWarning, 'f.py', 12)
     captured = capsys.readouterr()
@@ -306,19 +309,20 @@ def _clear_slurm_queue_cache() -> None:
     mrf_status._slurm_get_queue.cache_clear()
 
 
-def test_slurm_get_queue_without_squeue(monkeypatch) -> None:
+def test_slurm_get_queue_without_squeue(monkeypatch: pytest.MonkeyPatch) -> None:
     """When squeue is absent, the queue is empty."""
-    monkeypatch.setattr(mrf_status.shutil, 'which', lambda name: None)
+    which = create_autospec(mrf_status.shutil.which, return_value=None)
+    monkeypatch.setattr(mrf_status.shutil, 'which', which)
     assert mrf_status._slurm_get_queue() == []
 
 
-def test_slurm_get_queue_parses_output(monkeypatch) -> None:
+def test_slurm_get_queue_parses_output(monkeypatch: pytest.MonkeyPatch) -> None:
     """squeue output is split into a list of byte strings."""
-    monkeypatch.setattr(
-        mrf_status.shutil, 'which', lambda name: '/usr/bin/squeue')
-    monkeypatch.setattr(
-        mrf_status.subprocess, 'check_output',
-        lambda *a, **k: b'/path/a\n/path/b\n')
+    which = create_autospec(mrf_status.shutil.which, return_value='/usr/bin/squeue')
+    check_output = create_autospec(
+        mrf_status.subprocess.check_output, return_value=b'/path/a\n/path/b\n')
+    monkeypatch.setattr(mrf_status.shutil, 'which', which)
+    monkeypatch.setattr(mrf_status.subprocess, 'check_output', check_output)
     assert mrf_status._slurm_get_queue() == [b'/path/a', b'/path/b']
 
 
@@ -415,14 +419,18 @@ def test_build_status_table_columns_and_cells() -> None:
 
 
 class _FakeVaspdir:
-    """Minimal MRFVaspDir stand-in covering the status() surface."""
+    """Minimal MRFVaspDir stand-in covering the status() surface.
+
+    Attributes:
+        files (set[str]): Filenames considered present in the run.
+    """
 
     def __init__(self, *, incar=None, nebp=False,
                  converged_electronic=True, converged_ionic=True,
                  converged_manual=True, converged_sequence=True,
                  logs=None, warnings=None, final_energy=-1.0,
                  run_stats=None, max_force=None, timing_stats=None,
-                 vasprun=None, neb_dirs=None, files=None) -> None:
+                 vasprun=None, neb_dirs=None, files: Collection[str] | None = None) -> None:
         self._incar = incar
         self.nebp = nebp
         self.converged_electronic = converged_electronic
@@ -437,13 +445,14 @@ class _FakeVaspdir:
         self.timing_stats = timing_stats
         self._vasprun = vasprun
         self._neb_dirs = neb_dirs
-        self._files = set(files or ())
+        self.files = set(files or ())
 
     def __getitem__(self, item):
         return {'INCAR': self._incar, 'vasprun.xml': self._vasprun}[item]
 
-    def __contains__(self, item):
-        return item in self._files
+    def __contains__(self, item: str) -> bool:
+        """Return whether ITEM is present in the fake run."""
+        return item in self.files
 
     def output_mtime(self):
         return time.time()
@@ -458,26 +467,43 @@ class _FakeVaspdir:
         return self._neb_dirs
 
 
-def _status_dir(tmp_path, name, fake, *, marker='OUTCAR'):
+def _status_dir(
+        tmp_path: Path,
+        name: str,
+        fake: _FakeVaspdir,
+        *,
+        marker: str = 'OUTCAR') -> tuple[str, _FakeVaspdir]:
     """Create a real directory backing *fake* and return (path, fake)."""
     d = tmp_path / name
     d.mkdir()
     (d / marker).write_text('')
-    fake._files.add(marker)
+    fake.files.add(marker)
     return str(d), fake
 
 
-def _status(monkeypatch, dirs, *, slurm_paths=(), **ns) -> tuple[str, int]:
+def _status(
+        monkeypatch: pytest.MonkeyPatch,
+        dirs: Mapping[str, _FakeVaspdir],
+        *,
+        slurm_paths: Collection[str | Path] = (),
+        **ns) -> tuple[str, int]:
     """Run status() against fake vaspdirs and return (text, exit code).
 
     Forces a non-terminal record console so the non-Live printing path
     is exercised and captured deterministically.
     """
-    monkeypatch.setattr(
-        mrf_status.MRFVaspDir, 'read_vaspdirs',
-        staticmethod(lambda rootpath=None, path_filter=None: dict(dirs)))
-    monkeypatch.setattr(
-        mrf_status, 'slurm_runningp', lambda path: path in slurm_paths)
+    def read_vaspdirs(
+            rootpath: Path | str | list[Path | str],
+            path_filter: Callable[[Path], bool] | None = None) -> dict[str, _FakeVaspdir]:
+        """Return a fresh mapping so status can remove processed runs."""
+        return dict(dirs)
+
+    def is_slurm_running(path: str | Path) -> bool:
+        """Return whether PATH is in the simulated Slurm queue."""
+        return path in slurm_paths
+
+    monkeypatch.setattr(MRFVaspDir, 'read_vaspdirs', staticmethod(read_vaspdirs))
+    monkeypatch.setattr(mrf_status, 'slurm_runningp', is_slurm_running)
     console = Console(record=True, width=100, force_terminal=False)
     monkeypatch.setattr(mrf_status, 'console', console)
     args = argparse.Namespace(**{
@@ -489,7 +515,7 @@ def _status(monkeypatch, dirs, *, slurm_paths=(), **ns) -> tuple[str, int]:
     return console.export_text(), code
 
 
-def test_status_converged(tmp_path, monkeypatch) -> None:
+def test_status_converged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A converged run reports converged with energy and CPU time."""
     path, fake = _status_dir(tmp_path, 'run', _FakeVaspdir(
         final_energy=-1.23456,
@@ -506,7 +532,7 @@ def test_status_converged(tmp_path, monkeypatch) -> None:
     assert 'CPU 0:01:00' in text
 
 
-def test_status_running(tmp_path, monkeypatch) -> None:
+def test_status_running(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A running run reports progress and its warning category."""
     path, fake = _status_dir(
         tmp_path, 'run', _FakeVaspdir(
@@ -524,7 +550,9 @@ def test_status_running(tmp_path, monkeypatch) -> None:
     assert 'slurm_error' in text
 
 
-def test_status_unconverged_without_warnings(tmp_path, monkeypatch) -> None:
+def test_status_unconverged_without_warnings(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """An unconverged run with no warnings lands in the UNCONVERGED group."""
     path, fake = _status_dir(tmp_path, 'run', _FakeVaspdir(
         converged_electronic=False, converged_ionic=False,
@@ -535,7 +563,7 @@ def test_status_unconverged_without_warnings(tmp_path, monkeypatch) -> None:
     assert 'UNCONVERGED' in text
 
 
-def test_status_skip_running(tmp_path, monkeypatch) -> None:
+def test_status_skip_running(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """--skip-running drops running runs from the table."""
     path, fake = _status_dir(
         tmp_path, 'run', _FakeVaspdir(), marker='slurm-1.out')
@@ -546,7 +574,7 @@ def test_status_skip_running(tmp_path, monkeypatch) -> None:
     assert '0 runs: 0 running, 0 converged, 0 unconverged' in text
 
 
-def test_status_skip_converged(tmp_path, monkeypatch) -> None:
+def test_status_skip_converged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """--skip-converged drops converged runs from the table."""
     path, fake = _status_dir(tmp_path, 'run', _FakeVaspdir())
     text, code = _status(monkeypatch, {path: fake}, skip_converged=True)
@@ -555,7 +583,7 @@ def test_status_skip_converged(tmp_path, monkeypatch) -> None:
     assert '0 runs: 0 running, 0 converged, 0 unconverged' in text
 
 
-def test_status_problematic_filters_clean(tmp_path, monkeypatch) -> None:
+def test_status_problematic_filters_clean(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """--problematic keeps only runs with warnings."""
     clean_path, clean_fake = _status_dir(tmp_path, 'clean', _FakeVaspdir())
     dirty_path, dirty_fake = _status_dir(tmp_path, 'dirty', _FakeVaspdir(
@@ -571,7 +599,7 @@ def test_status_problematic_filters_clean(tmp_path, monkeypatch) -> None:
     assert 'clean' not in text
 
 
-def test_status_fast_skips_timing(tmp_path, monkeypatch) -> None:
+def test_status_fast_skips_timing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """--fast does not parse OUTCAR timing for running runs."""
     path, fake = _status_dir(tmp_path, 'run', _FakeVaspdir())
     read_timing = create_autospec(mrf_status.read_outcar_timing_stats, return_value=None)
@@ -583,7 +611,7 @@ def test_status_fast_skips_timing(tmp_path, monkeypatch) -> None:
     assert 'SCF:' not in text
 
 
-def test_status_fast_converged_omits_stats(tmp_path, monkeypatch) -> None:
+def test_status_fast_converged_omits_stats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """--fast omits CPU time, max force, and per-step for converged runs."""
     path, fake = _status_dir(tmp_path, 'run', _FakeVaspdir(
         run_stats={'Total CPU time used (sec)': 60.0, 'cores': 4},
@@ -599,7 +627,7 @@ def test_status_fast_converged_omits_stats(tmp_path, monkeypatch) -> None:
     assert '-1.0000' in text
 
 
-def test_status_nowarn_filters_warning(tmp_path, monkeypatch) -> None:
+def test_status_nowarn_filters_warning(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """--nowarn suppresses the named warning from the summary."""
     path, fake = _status_dir(tmp_path, 'run', _FakeVaspdir(
         converged_electronic=False, converged_ionic=False,
@@ -612,7 +640,7 @@ def test_status_nowarn_filters_warning(tmp_path, monkeypatch) -> None:
     assert 'slurm_error' not in text
 
 
-def test_status_incomplete_vasprun(tmp_path, monkeypatch) -> None:
+def test_status_incomplete_vasprun(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A present but unparseable vasprun.xml is flagged incomplete."""
     d = tmp_path / 'run'
     d.mkdir()
@@ -627,18 +655,18 @@ def test_status_incomplete_vasprun(tmp_path, monkeypatch) -> None:
     assert 'incomplete vasprun.xml' in text
 
 
-def test_status_neb(tmp_path, monkeypatch) -> None:
+def test_status_neb(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A NEB run renders the IMAGES prefix and its summary."""
     path, fake = _status_dir(tmp_path, 'neb', _FakeVaspdir(nebp=True))
-    monkeypatch.setattr(
-        mrf_status, '_get_neb_summary', lambda vaspdir: '[red]0.00Å[/red]')
+    neb_summary = create_autospec(_get_neb_summary, return_value='[red]0.00Å[/red]')
+    monkeypatch.setattr(mrf_status, '_get_neb_summary', neb_summary)
     text, code = _status(monkeypatch, {path: fake})
     assert code == 0
     assert 'IMAGES' in text
     assert '0.00' in text
 
 
-def test_status_multiple_incars(tmp_path, monkeypatch) -> None:
+def test_status_multiple_incars(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Directories with differing INCARs trigger the group report."""
     a_path, a_fake = _status_dir(
         tmp_path, 'a', _FakeVaspdir(incar=Incar({'ENCUT': 500})))
@@ -649,7 +677,7 @@ def test_status_multiple_incars(tmp_path, monkeypatch) -> None:
     assert 'Multiple INCARs found' in text
 
 
-def test_status_no_output_listing(tmp_path, monkeypatch) -> None:
+def test_status_no_output_listing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Input-only directories are listed as having no output."""
     d = tmp_path / 'empty'
     d.mkdir()
@@ -659,13 +687,13 @@ def test_status_no_output_listing(tmp_path, monkeypatch) -> None:
     assert 'Directories containing VASP input but not output' in text
 
 
-def test_status_running_per_step(tmp_path, monkeypatch) -> None:
+def test_status_running_per_step(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A running run with OUTCAR computes a PER-STEP timing string."""
     path, fake = _status_dir(tmp_path, 'run', _FakeVaspdir())
     stats = RunTimingStats(
         MeanStd(2, 6.1, 2.5), MeanStd(2, 891.0, 30.0))
-    monkeypatch.setattr(
-        mrf_status, 'read_outcar_timing_stats', lambda path: stats)
+    read_timing = create_autospec(mrf_status.read_outcar_timing_stats, return_value=stats)
+    monkeypatch.setattr(mrf_status, 'read_outcar_timing_stats', read_timing)
     text, code = _status(
         monkeypatch, {path: fake}, slurm_paths={path})
     assert code == 0
@@ -675,7 +703,7 @@ def test_status_running_per_step(tmp_path, monkeypatch) -> None:
 ## status() against the real converged fixture
 
 
-def test_status_real_converged_fixture(monkeypatch, converged_vasp_dir) -> None:
+def test_status_real_converged_fixture(monkeypatch: pytest.MonkeyPatch, converged_vasp_dir) -> None:
     """A genuine converged run reports converged with a summary line."""
     text, code = _real_status(monkeypatch, converged_vasp_dir)
     assert code == 0
@@ -685,7 +713,7 @@ def test_status_real_converged_fixture(monkeypatch, converged_vasp_dir) -> None:
 ## _get_neb_summary zero-distance branch
 
 
-def test_get_neb_summary_zero_distance_marked_red(tmp_path) -> None:
+def test_get_neb_summary_zero_distance_marked_red(tmp_path: Path) -> None:
     """Identical images render a zero distance wrapped in a red tag."""
     (tmp_path / 'INCAR').write_text('IMAGES = 1' + chr(10))
     _write_structure(tmp_path / '00', x=0.1)
@@ -699,9 +727,10 @@ def test_get_neb_summary_zero_distance_marked_red(tmp_path) -> None:
 ## status() edge cases
 
 
-def _real_status(monkeypatch, dirs, **ns) -> tuple[str, int]:
+def _real_status(monkeypatch: pytest.MonkeyPatch, dirs, **ns) -> tuple[str, int]:
     """Run status() through the real read_vaspdirs (no fake vaspdirs)."""
-    monkeypatch.setattr(mrf_status, 'slurm_runningp', lambda path: False)
+    is_slurm_running = create_autospec(slurm_runningp, return_value=False)
+    monkeypatch.setattr(mrf_status, 'slurm_runningp', is_slurm_running)
     console = Console(record=True, width=100, force_terminal=False)
     monkeypatch.setattr(mrf_status, 'console', console)
     args = argparse.Namespace(**{
@@ -713,7 +742,7 @@ def _real_status(monkeypatch, dirs, **ns) -> tuple[str, int]:
     return console.export_text(), code
 
 
-def test_status_exclude_pattern(tmp_path, monkeypatch) -> None:
+def test_status_exclude_pattern(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """--exclude drops matching directories from the scan."""
     for name in ('keep_a', 'drop_b'):
         d = tmp_path / name
@@ -726,7 +755,7 @@ def test_status_exclude_pattern(tmp_path, monkeypatch) -> None:
     assert 'drop_b' not in text
 
 
-def test_status_include_pattern(tmp_path, monkeypatch) -> None:
+def test_status_include_pattern(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """--include keeps only matching directories."""
     for name in ('keep_a', 'drop_b'):
         d = tmp_path / name
@@ -739,7 +768,7 @@ def test_status_include_pattern(tmp_path, monkeypatch) -> None:
     assert 'drop_b' not in text
 
 
-def test_status_warning_mixed_messages(tmp_path, monkeypatch) -> None:
+def test_status_warning_mixed_messages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Two dirs sharing a warning render the list and skip empty messages."""
     a_path, a_fake = _status_dir(tmp_path, 'a', _FakeVaspdir(
         converged_electronic=False, converged_ionic=False,
@@ -757,7 +786,7 @@ def test_status_warning_mixed_messages(tmp_path, monkeypatch) -> None:
     assert 'boom' in text
 
 
-def test_status_details_cpu_time(tmp_path, monkeypatch) -> None:
+def test_status_details_cpu_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """An unconverged run's CPU time is repeated in the Details block."""
     path, fake = _status_dir(tmp_path, 'run', _FakeVaspdir(
         converged_electronic=False, converged_ionic=False,
@@ -768,26 +797,27 @@ def test_status_details_cpu_time(tmp_path, monkeypatch) -> None:
     assert 'CPU 0:01:00 (4 cores)' in text
 
 
-def test_status_details_neb_unconverged(tmp_path, monkeypatch) -> None:
+def test_status_details_neb_unconverged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """An unconverged NEB run prints its summary lines in Details."""
     path, fake = _status_dir(tmp_path, 'neb', _FakeVaspdir(
         nebp=True, converged_electronic=False, converged_ionic=False))
-    monkeypatch.setattr(
-        mrf_status, '_get_neb_summary',
-        lambda vaspdir: '[magenta]line1[/magenta]' + chr(10) + '[magenta]line2[/magenta]')
+    neb_summary = create_autospec(
+        _get_neb_summary,
+        return_value='[magenta]line1[/magenta]\n[magenta]line2[/magenta]')
+    monkeypatch.setattr(mrf_status, '_get_neb_summary', neb_summary)
     text, code = _status(monkeypatch, {path: fake})
     assert code == 0
     assert 'line1' in text
     assert 'line2' in text
 
 
-def test_status_live_terminal(tmp_path, monkeypatch) -> None:
+def test_status_live_terminal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The terminal (Live) path renders a summary and returns 0."""
     path, fake = _status_dir(tmp_path, 'run', _FakeVaspdir())
-    monkeypatch.setattr(
-        mrf_status.MRFVaspDir, 'read_vaspdirs',
-        staticmethod(lambda rootpath=None, path_filter=None: {path: fake}))
-    monkeypatch.setattr(mrf_status, 'slurm_runningp', lambda p: False)
+    read_vaspdirs = create_autospec(MRFVaspDir.read_vaspdirs, return_value={path: fake})
+    is_slurm_running = create_autospec(slurm_runningp, return_value=False)
+    monkeypatch.setattr(MRFVaspDir, 'read_vaspdirs', staticmethod(read_vaspdirs))
+    monkeypatch.setattr(mrf_status, 'slurm_runningp', is_slurm_running)
     console = Console(record=True, width=100, force_terminal=True)
     monkeypatch.setattr(mrf_status, 'console', console)
     args = argparse.Namespace(

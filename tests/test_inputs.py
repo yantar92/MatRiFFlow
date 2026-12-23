@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from matrifflow.pymatgen.io.vasp.inputs import Incar
@@ -163,7 +165,7 @@ def test_load_yaml_config_functionals() -> None:
     assert "vdw-df" in config
 
 
-def test_load_yaml_config_parent_merge(tmp_path, monkeypatch) -> None:
+def test_load_yaml_config_parent_merge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """PARENT configs are merged: child scalars win, parent nested wins."""
     monkeypatch.setattr(inputs, "MODULE_DIR", str(tmp_path))
     (tmp_path / "parent.yaml").write_text(

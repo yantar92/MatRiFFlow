@@ -13,7 +13,7 @@ import importlib
 import io
 import logging
 import sys
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, create_autospec
 
 import pytest
@@ -21,8 +21,10 @@ import pytest
 import matrifflow.pymatgen.cli.mrf as mrf
 
 
-def _patch_create_module(monkeypatch, fake_module) -> None:
-    """Patch importlib so only mrf_create resolves to *fake_module*.
+def _patch_create_dispatch(
+        monkeypatch: pytest.MonkeyPatch,
+        fake_module: SimpleNamespace) -> None:
+    """Disable logging setup and resolve only mrf_create to FAKE_MODULE.
 
     main() imports the requested subcommand module lazily; every other
     import must keep resolving normally (for example
@@ -30,18 +32,20 @@ def _patch_create_module(monkeypatch, fake_module) -> None:
     """
     real_import = importlib.import_module
 
-    def fake_import(name):
+    def fake_import(name: str) -> ModuleType | SimpleNamespace:
+        """Return the fake create module and delegate other imports."""
         if name == 'matrifflow.pymatgen.cli.mrf_create':
             return fake_module
         return real_import(name)
 
     monkeypatch.setattr(importlib, 'import_module', fake_import)
+    monkeypatch.setattr(mrf, 'setup_logger', create_autospec(mrf.setup_logger, return_value = None))
 
 
 ## _showwarning
 
 
-def test_showwarning_prints_category_and_message(capsys) -> None:
+def test_showwarning_prints_category_and_message(capsys: pytest.CaptureFixture[str]) -> None:
     """The coloured warning printer includes the category name."""
     mrf._showwarning('boom', UserWarning, 'f.py', 12)
     captured = capsys.readouterr()
@@ -60,12 +64,18 @@ def test_showwarning_honours_file_argument() -> None:
 ## setup_logger
 
 
-def test_setup_logger_verbosity_levels(monkeypatch) -> None:
+def test_setup_logger_verbosity_levels(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verbosity selects the log level and number of handlers."""
     configure = create_autospec(logging.basicConfig, return_value=None)
     monkeypatch.setattr(logging, 'basicConfig', configure)
-    monkeypatch.setattr(logging, 'FileHandler', lambda *a, **k: object())
-    monkeypatch.setattr(logging, 'StreamHandler', lambda *a, **k: object())
+
+    def new_handler(*args: object, **kwargs: object) -> object:
+        """Give each handler a distinct identity without opening a stream."""
+        return object()
+
+    for name in ('FileHandler', 'StreamHandler'):
+        handler = create_autospec(getattr(logging, name), side_effect = new_handler)
+        monkeypatch.setattr(logging, name, handler)
 
     mrf.setup_logger(argparse.Namespace(verbosity=0))
     mrf.setup_logger(argparse.Namespace(verbosity=1))
@@ -84,7 +94,7 @@ def test_setup_logger_verbosity_levels(monkeypatch) -> None:
 ## main
 
 
-def test_main_run_intercepts_to_gorun(monkeypatch) -> None:
+def test_main_run_intercepts_to_gorun(monkeypatch: pytest.MonkeyPatch) -> None:
     """``mrf run ...`` is forwarded to gorun before argparse runs."""
     from matrifflow.gorun import gorun
 
@@ -95,45 +105,44 @@ def test_main_run_intercepts_to_gorun(monkeypatch) -> None:
     main.assert_called_once_with(['vasp', '--dir', 'x'], prog='mrf run')
 
 
-def test_main_dispatches_to_subcommand(monkeypatch) -> None:
+def test_main_dispatches_to_subcommand(monkeypatch: pytest.MonkeyPatch) -> None:
     """A subcommand module is imported and its func run, returning its code."""
     monkeypatch.setattr(sys, 'argv', ['mrf', 'create'])
-    monkeypatch.setattr(mrf, 'setup_logger', lambda args: None)
 
     fake = SimpleNamespace(add_args=Mock(return_value=None), create=Mock(return_value=7))
-    _patch_create_module(monkeypatch, fake)
+    _patch_create_dispatch(monkeypatch, fake)
     assert mrf.main() == 7
     fake.add_args.assert_called_once()
     fake.create.assert_called_once()
 
 
-def test_main_value_error_is_reported(monkeypatch, capsys) -> None:
+def test_main_value_error_is_reported(
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """A ValueError from the subcommand is reported as a one-line error."""
     monkeypatch.setattr(sys, 'argv', ['mrf', 'create'])
-    monkeypatch.setattr(mrf, 'setup_logger', lambda args: None)
 
     fake = SimpleNamespace(
         add_args=Mock(return_value=None), create=Mock(side_effect=ValueError('nope'))
     )
-    _patch_create_module(monkeypatch, fake)
+    _patch_create_dispatch(monkeypatch, fake)
     assert mrf.main() == 1
     assert 'nope' in capsys.readouterr().err
 
 
-def test_main_value_error_reraised_with_verbose(monkeypatch) -> None:
+def test_main_value_error_reraised_with_verbose(monkeypatch: pytest.MonkeyPatch) -> None:
     """With -vv, a user error re-raises so the full traceback is shown."""
     monkeypatch.setattr(sys, 'argv', ['mrf', '-vv', 'create'])
-    monkeypatch.setattr(mrf, 'setup_logger', lambda args: None)
 
     fake = SimpleNamespace(
         add_args=Mock(return_value=None), create=Mock(side_effect=ValueError('nope'))
     )
-    _patch_create_module(monkeypatch, fake)
+    _patch_create_dispatch(monkeypatch, fake)
     with pytest.raises(ValueError, match='nope'):
         mrf.main()
 
 
-def test_main_no_subcommand_exits(monkeypatch) -> None:
+def test_main_no_subcommand_exits(monkeypatch: pytest.MonkeyPatch) -> None:
     """Running with no subcommand exits via argparse."""
     monkeypatch.setattr(sys, 'argv', ['mrf'])
     with pytest.raises(SystemExit) as exc:

@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import argparse
 import math
+from collections.abc import Iterable, Mapping
 from pathlib import Path
+from unittest.mock import NonCallableMock, PropertyMock, create_autospec
 
 import matplotlib
 
@@ -25,7 +27,6 @@ from pymatgen.core import Element, Lattice, Structure
 from pymatgen.entries.computed_entries import ComputedStructureEntry
 from pymatgen.io.ase import AseAtomsAdaptor
 from pymatgen.io.vasp.inputs import Poscar
-from unittest.mock import PropertyMock, create_autospec
 
 import matrifflow.pymatgen.cli.mrf_visualize as mrf_visualize
 
@@ -106,7 +107,7 @@ def test_to_subscript_leaves_pure_letters_unchanged() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_atat_read_predstr_columns(tmp_path) -> None:
+def test_atat_read_predstr_columns(tmp_path: Path) -> None:
     """predstr.out parses into the five documented columns."""
     _write_atat_dir(tmp_path)
     df = mrf_visualize._atat_read_predstr(tmp_path)
@@ -116,7 +117,7 @@ def test_atat_read_predstr_columns(tmp_path) -> None:
     assert df["status"].tolist() == ["b", "e", "bg"]
 
 
-def test_atat_read_gs_columns(tmp_path) -> None:
+def test_atat_read_gs_columns(tmp_path: Path) -> None:
     """gs.out parses into the four documented columns."""
     _write_atat_dir(tmp_path)
     df = mrf_visualize._atat_read_gs(tmp_path)
@@ -124,7 +125,7 @@ def test_atat_read_gs_columns(tmp_path) -> None:
     assert df["index"].tolist() == [0, 2]
 
 
-def test_atat_read_fit_columns(tmp_path) -> None:
+def test_atat_read_fit_columns(tmp_path: Path) -> None:
     """fit.out parses into the six documented columns."""
     _write_atat_dir(tmp_path)
     df = mrf_visualize._atat_read_fit(tmp_path)
@@ -152,7 +153,7 @@ def test_atat_energy_missing_row() -> None:
         mrf_visualize._atat_energy(_fit_df(), 3)
 
 
-def test_atat_read_clusters_filters_singlets(tmp_path) -> None:
+def test_atat_read_clusters_filters_singlets(tmp_path: Path) -> None:
     """Cluster size 1 is dropped; size 2+ is kept with its ECI."""
     (tmp_path / "clusters.out").write_text(
         "0\n1.5\n2\n0.1\n0.2\n")
@@ -165,7 +166,7 @@ def test_atat_read_clusters_filters_singlets(tmp_path) -> None:
     }
 
 
-def test_atat_read_clusters_multiple_clusters(tmp_path) -> None:
+def test_atat_read_clusters_multiple_clusters(tmp_path: Path) -> None:
     """A single-atom cluster is skipped between two kept pairs."""
     (tmp_path / "clusters.out").write_text(
         "0\n10.0\n1\n0.9\nX\n"   # size-1 cluster, skipped
@@ -275,7 +276,7 @@ def test_atat_plot_sublattice_deviation() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_hull_get_entries_from_pickle(tmp_path) -> None:
+def test_hull_get_entries_from_pickle(tmp_path: Path) -> None:
     """A pickle of ASE atoms becomes a ComputedStructureEntry list."""
     atoms = Atoms("Li", positions=[[0, 0, 0]], cell=[3, 3, 3], pbc=True)
     df = pd.DataFrame({
@@ -291,7 +292,7 @@ def test_hull_get_entries_from_pickle(tmp_path) -> None:
     assert entries[0].data["ID"] == "7"
 
 
-def test_hull_get_entries_from_pickle_filter(tmp_path) -> None:
+def test_hull_get_entries_from_pickle_filter(tmp_path: Path) -> None:
     """The filter expression is evaluated against the loaded DataFrame."""
     atoms_li = Atoms("Li", positions=[[0, 0, 0]], cell=[3, 3, 3], pbc=True)
     atoms_c = Atoms("C", positions=[[0, 0, 0]], cell=[3, 3, 3], pbc=True)
@@ -311,7 +312,7 @@ def test_hull_get_entries_from_pickle_filter(tmp_path) -> None:
 
 
 @pytest.mark.parametrize('id_column', [None, 'missing'])
-def test_hull_get_entries_from_pickle_index_fallback(tmp_path, id_column) -> None:
+def test_hull_get_entries_from_pickle_index_fallback(tmp_path: Path, id_column) -> None:
     """A disabled or missing ID column uses the row label, not its position."""
     atoms = Atoms("Li", positions=[[0, 0, 0]], cell=[3, 3, 3], pbc=True)
     df = pd.DataFrame(
@@ -338,7 +339,7 @@ class _FakeVaspDir:
         self.reset_calls += 1
 
 
-def test_hull_get_entries_recursively_builds_entries(monkeypatch) -> None:
+def test_hull_get_entries_recursively_builds_entries(monkeypatch: pytest.MonkeyPatch) -> None:
     """Converged runs become entries; skipped runs still get reset."""
     structure = Structure(Lattice.cubic(3.0), ["Li"], [[0, 0, 0]])
     converged = _FakeVaspDir(structure, -5.0)
@@ -349,9 +350,8 @@ def test_hull_get_entries_recursively_builds_entries(monkeypatch) -> None:
         Path("/x/b"): unconverged,
         Path("/x/c"): no_energy,
     }
-    monkeypatch.setattr(
-        mrf_visualize.MRFVaspDir, "read_vaspdirs",
-        lambda root, path_filter=None: vaspdirs)
+    read_vaspdirs = create_autospec(mrf_visualize.MRFVaspDir.read_vaspdirs, return_value=vaspdirs)
+    monkeypatch.setattr(mrf_visualize.MRFVaspDir, "read_vaspdirs", staticmethod(read_vaspdirs))
 
     entries = mrf_visualize._hull_get_entries_recursively(Path("/x"))
 
@@ -363,19 +363,14 @@ def test_hull_get_entries_recursively_builds_entries(monkeypatch) -> None:
     assert no_energy.reset_calls == 1
 
 
-def test_hull_get_entries_recursively_path_filter(monkeypatch) -> None:
+def test_hull_get_entries_recursively_path_filter(monkeypatch: pytest.MonkeyPatch) -> None:
     """include/exclude regexps are applied to relative paths."""
-    captured = {}
-
-    def fake_read(root, path_filter=None):
-        captured["path_filter"] = path_filter
-        return {}
-
-    monkeypatch.setattr(mrf_visualize.MRFVaspDir, "read_vaspdirs", fake_read)
+    read_vaspdirs = create_autospec(mrf_visualize.MRFVaspDir.read_vaspdirs, return_value={})
+    monkeypatch.setattr(mrf_visualize.MRFVaspDir, "read_vaspdirs", staticmethod(read_vaspdirs))
     mrf_visualize._hull_get_entries_recursively(
         Path("/root"), include=r"keep", exclude=r"gorun_\d+")
 
-    path_filter = captured["path_filter"]
+    path_filter = read_vaspdirs.call_args.kwargs["path_filter"]
     assert path_filter(Path("/root/gorun_123")) is False
     assert path_filter(Path("/root/keep_dir")) is True
     assert path_filter(Path("/root/other")) is False
@@ -468,20 +463,29 @@ def _mock_vaspdir(
     return vaspdir
 
 
-def _patch_hull_entries(monkeypatch, entries) -> None:
+def _patch_hull_entries(
+        monkeypatch: pytest.MonkeyPatch, entries: Iterable[ComputedStructureEntry]) -> None:
     """Replace the recursive VASP scan with fixed entries."""
-    monkeypatch.setattr(
-        mrf_visualize, "_hull_get_entries_recursively",
-        lambda path, include=None, exclude=None: list(entries))
+    def read_entries(
+            path: Path, include: str | None = None,
+            exclude: str | None = None) -> list[ComputedStructureEntry]:
+        """Return a fresh list of entries the command can extend."""
+        return list(entries)
+
+    monkeypatch.setattr(mrf_visualize, "_hull_get_entries_recursively", read_entries)
 
 
-def _patch_extra_vaspdirs(monkeypatch, mapping) -> None:
+def _patch_extra_vaspdirs(
+        monkeypatch: pytest.MonkeyPatch,
+        mapping: Mapping[str, NonCallableMock | Exception]) -> None:
     """Resolve MRFVaspDir(path) from MAPPING[keyed by path.name]."""
-    def factory(path):
+    def factory(path: Path) -> NonCallableMock:
+        """Look up the mock run or raise its configured error."""
         spec = mapping[path.name]
         if isinstance(spec, Exception):
             raise spec
         return spec
+
     monkeypatch.setattr(mrf_visualize, "MRFVaspDir", factory)
 
 
@@ -494,7 +498,10 @@ def _table_ids(path: Path) -> set[str]:
     return {line.split(" ", 1)[0] for line in lines[1:]}
 
 
-def test_hull_writes_plots_and_tables(monkeypatch, tmp_path, capsys) -> None:
+def test_hull_writes_plots_and_tables(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """The written tables agree with the phase diagram from the same entries."""
     monkeypatch.chdir(tmp_path)
     entries = _hull_entries()
@@ -531,7 +538,7 @@ def test_hull_writes_plots_and_tables(monkeypatch, tmp_path, capsys) -> None:
         entry.composition.reduced_formula for entry in entries}
 
 
-def test_hull_svg_format_skips_png(monkeypatch, tmp_path) -> None:
+def test_hull_svg_format_skips_png(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """--format svg skips the raster output."""
     monkeypatch.chdir(tmp_path)
     _patch_hull_entries(monkeypatch, _hull_entries())
@@ -543,7 +550,7 @@ def test_hull_svg_format_skips_png(monkeypatch, tmp_path) -> None:
     assert not (tmp_path / "formation_en.png").exists()
 
 
-def test_hull_forwards_plot_arguments(monkeypatch, tmp_path) -> None:
+def test_hull_forwards_plot_arguments(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Plot options reach the custom plot helper with their parsed values."""
     monkeypatch.chdir(tmp_path)
     _patch_hull_entries(monkeypatch, _hull_entries())
@@ -573,7 +580,7 @@ def test_hull_forwards_plot_arguments(monkeypatch, tmp_path) -> None:
 
 
 def test_hull_plot_applies_title_and_axis_limits(
-        tmp_path, monkeypatch) -> None:
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Title, axis limits, and max composition control the axes."""
     monkeypatch.chdir(tmp_path)
     entries = _hull_entries()
@@ -593,7 +600,9 @@ def test_hull_plot_applies_title_and_axis_limits(
 
 
 def test_hull_reports_missing_matrix_entry(
-        monkeypatch, tmp_path, capsys) -> None:
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """No pure non-ion element is a readable error, not a traceback."""
     monkeypatch.chdir(tmp_path)
     _patch_hull_entries(monkeypatch, [_pure_entry("Na", -1.3)])
@@ -604,7 +613,9 @@ def test_hull_reports_missing_matrix_entry(
 
 
 def test_hull_reports_missing_ion_entry(
-        monkeypatch, tmp_path, capsys) -> None:
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """No pure working-ion element is a readable error."""
     monkeypatch.chdir(tmp_path)
     _patch_hull_entries(monkeypatch, [_pure_entry("C", -10.0)])
@@ -615,7 +626,9 @@ def test_hull_reports_missing_ion_entry(
 
 
 def test_hull_reports_ambiguous_matrix_element(
-        monkeypatch, tmp_path, capsys) -> None:
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """Two distinct pure non-ion elements leave the matrix ambiguous."""
     monkeypatch.chdir(tmp_path)
     _patch_hull_entries(monkeypatch, [
@@ -632,7 +645,9 @@ def test_hull_reports_ambiguous_matrix_element(
 
 
 def test_hull_extra_dirs_add_valid_and_skip_invalid(
-        monkeypatch, tmp_path, capsys) -> None:
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """--extra_dir entries are added, invalid ones skipped, all reset."""
     monkeypatch.chdir(tmp_path)
     _patch_hull_entries(monkeypatch, _hull_entries())
@@ -683,7 +698,11 @@ def _write_emc2(path: Path, temperature: float) -> None:
     (300.0, True),
 ])
 def test_hull_entropy_adjustments(
-        monkeypatch, tmp_path, capsys, temperature, vibrational) -> None:
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        temperature,
+        vibrational) -> None:
     """--entropy and --entropy_vibrational both reach PhaseDiagram."""
     monkeypatch.chdir(tmp_path)
     entries = _hull_entries()
@@ -711,7 +730,7 @@ def test_hull_entropy_adjustments(
     assert (tmp_path / "formation_en.png").is_file()
 
 
-def test_hull_reads_pickle_input(tmp_path, monkeypatch) -> None:
+def test_hull_reads_pickle_input(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A file positional is read as a DataFrame pickle of ASE structures."""
     monkeypatch.chdir(tmp_path)
     df = pd.DataFrame([
@@ -739,7 +758,11 @@ def test_hull_reads_pickle_input(tmp_path, monkeypatch) -> None:
         ("frac_x", "x", "Atomic Fraction of Li"),
     ])
 def test_voltage_writes_profile_for_each_xaxis(
-        monkeypatch, tmp_path, xaxis, expected_column, expected_label) -> None:
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        xaxis,
+        expected_column,
+        expected_label) -> None:
     """Every --xaxis choice plots and writes the matching quantity."""
     _patch_hull_entries(monkeypatch, _hull_entries())
     step = create_autospec(plt.step)
@@ -763,7 +786,7 @@ def test_voltage_writes_profile_for_each_xaxis(
     assert df["x"].is_monotonic_increasing
 
 
-def test_voltage_svg_format_skips_png(monkeypatch, tmp_path) -> None:
+def test_voltage_svg_format_skips_png(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """--format svg skips the raster output."""
     _patch_hull_entries(monkeypatch, _hull_entries())
     args = _visualize_args(
@@ -775,7 +798,7 @@ def test_voltage_svg_format_skips_png(monkeypatch, tmp_path) -> None:
     assert not (tmp_path / "voltage.png").exists()
 
 
-def test_voltage_missing_ion_raises(monkeypatch, tmp_path) -> None:
+def test_voltage_missing_ion_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Without a pure working-ion entry there is no voltage reference."""
     _patch_hull_entries(monkeypatch, [_framework_entry(0, -10.0)])
     args = _visualize_args(str(tmp_path), "voltage", "--ion", "Na")
@@ -785,7 +808,9 @@ def test_voltage_missing_ion_raises(monkeypatch, tmp_path) -> None:
 
 
 def test_voltage_extra_dirs_add_valid_and_skip_invalid(
-        monkeypatch, tmp_path, capsys) -> None:
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """--extra_dir entries join the electrode; invalid ones are skipped."""
     _patch_hull_entries(monkeypatch, _hull_entries())
     structure = _framework_entry(4, -7.5).structure
@@ -820,7 +845,7 @@ def test_voltage_extra_dirs_add_valid_and_skip_invalid(
     assert any(abs(x - 4 / 10) < 1e-9 for x in df["x"])
 
 
-def test_voltage_reads_pickle_and_writes_next_to_it(tmp_path) -> None:
+def test_voltage_reads_pickle_and_writes_next_to_it(tmp_path: Path) -> None:
     """A pickle positional writes its outputs into the pickle's directory."""
     df = pd.DataFrame([
         {"structure": AseAtomsAdaptor.get_atoms(entry.structure),
@@ -840,14 +865,16 @@ def test_voltage_reads_pickle_and_writes_next_to_it(tmp_path) -> None:
 ## visualise dispatch and remaining branches
 
 
-def test_hull_recursive_reader_skips_raising_vaspdir(monkeypatch, capsys) -> None:
+def test_hull_recursive_reader_skips_raising_vaspdir(
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
     """A malformed run is skipped, counted, and still reset."""
     broken = _mock_vaspdir()
     type(broken).final_energy = PropertyMock(
         side_effect=RuntimeError("corrupt vasprun.xml"))
-    monkeypatch.setattr(
-        mrf_visualize.MRFVaspDir, "read_vaspdirs",
-        lambda root, path_filter=None: {Path("/x/broken"): broken})
+    read_vaspdirs = create_autospec(
+        mrf_visualize.MRFVaspDir.read_vaspdirs, return_value={Path("/x/broken"): broken})
+    monkeypatch.setattr(mrf_visualize.MRFVaspDir, "read_vaspdirs", staticmethod(read_vaspdirs))
 
     entries = mrf_visualize._hull_get_entries_recursively(Path("/x"))
 
@@ -860,7 +887,7 @@ def test_hull_recursive_reader_skips_raising_vaspdir(monkeypatch, capsys) -> Non
 
 
 def test_hull_plot_labels_stable_phases_right_of_center(
-        tmp_path, monkeypatch) -> None:
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A stable phase at x > 0.5 gets a left-aligned label above the point."""
     monkeypatch.chdir(tmp_path)
     entries = [
@@ -889,7 +916,7 @@ def test_hull_plot_labels_stable_phases_right_of_center(
     plt.close(plt.gcf())
 
 
-def test_visualize_dispatches_to_subcommand(monkeypatch) -> None:
+def test_visualize_dispatches_to_subcommand(monkeypatch: pytest.MonkeyPatch) -> None:
     """visualize() calls the dispatch function stored on the namespace."""
     calls = []
     args = argparse.Namespace(func_derive=lambda a: calls.append(a) or 7)
@@ -902,7 +929,10 @@ def test_visualize_dispatches_to_subcommand(monkeypatch) -> None:
 
 
 def test_neb_exports_converged_trajectory(
-        monkeypatch, tmp_path, capsys, cscl) -> None:
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        cscl) -> None:
     """Converged NEB runs get a CIF; the other runs are skipped."""
     # Create the directories os.walk will visit.
     for name in ("good", "unconverged", "not_neb"):
@@ -925,9 +955,12 @@ def test_neb_exports_converged_trajectory(
         "not_neb": not_neb,
     }
     other = _mock_vaspdir()
-    monkeypatch.setattr(
-        mrf_visualize, "MRFVaspDir",
-        lambda path: vaspdirs.get(Path(path).name, other))
+
+    def factory(path: str | Path) -> NonCallableMock:
+        """Resolve PATH to its configured run or a non-NEB fallback."""
+        return vaspdirs.get(Path(path).name, other)
+
+    monkeypatch.setattr(mrf_visualize, "MRFVaspDir", factory)
 
     args = argparse.Namespace(dir=str(tmp_path))
 
@@ -947,7 +980,7 @@ def test_neb_exports_converged_trajectory(
 
 
 def test_selective_dynamics_writes_cif_for_constrained_sites(
-        cscl, tmp_path, capsys) -> None:
+        cscl, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """A POSCAR with fixed sites produces selective_dynamics.cif."""
     Poscar(
         cscl,
@@ -966,7 +999,7 @@ def test_selective_dynamics_writes_cif_for_constrained_sites(
 
 
 def test_selective_dynamics_skips_unconstrained_and_missing_poscar(
-        cscl, tmp_path, capsys) -> None:
+        cscl, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """No constraint or no POSCAR means no CIF and no output line."""
     (tmp_path / "plain").mkdir()
     Poscar(cscl).write_file(tmp_path / "plain" / "POSCAR")

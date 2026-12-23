@@ -57,7 +57,7 @@ Path("incar_py_ran").touch()
 """
 
 
-def _use_test_python(monkeypatch) -> None:
+def _use_test_python(monkeypatch: pytest.MonkeyPatch) -> None:
     """Prepend the test interpreter's directory to PATH.
 
     The INCAR.py wrapper runs a bare ``python`` heredoc; ensure that
@@ -74,7 +74,7 @@ def _use_test_python(monkeypatch) -> None:
 # --- VASP -------------------------------------------------------------------
 
 
-def test_vasp_mark_pipeline(fake_cluster, tmp_path: Path, monkeypatch) -> None:
+def test_vasp_mark_pipeline(fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """README "Job Preparation Pipeline" + --mark end to end."""
     monkeypatch.chdir(tmp_path)
     _copy_vasp_inputs(tmp_path)
@@ -94,7 +94,10 @@ def test_vasp_mark_pipeline(fake_cluster, tmp_path: Path, monkeypatch) -> None:
     assert "\r" not in (tmp_path / "INCAR").read_text()
 
 
-def test_vasp_local_runs_fake_binary(fake_cluster, tmp_path: Path, monkeypatch) -> None:
+def test_vasp_local_runs_fake_binary(
+        fake_cluster,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """README --local: the fake vasp_ncl binary actually runs."""
     monkeypatch.chdir(tmp_path)
     _copy_vasp_inputs(tmp_path)
@@ -109,7 +112,7 @@ def test_vasp_local_runs_fake_binary(fake_cluster, tmp_path: Path, monkeypatch) 
 
 
 def test_vasp_local_no_config_runs_fake_binary(
-    fake_cluster, tmp_path: Path, monkeypatch
+    fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """--local without a config file runs VASP (no cluster config needed)."""
     monkeypatch.chdir(tmp_path)
@@ -123,7 +126,7 @@ def test_vasp_local_no_config_runs_fake_binary(
 
 
 def test_vasp_local_failure_propagates_status(
-    fake_cluster, tmp_path: Path, monkeypatch
+    fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A local VASP crash returns a non-zero exit code from gorun."""
     monkeypatch.chdir(tmp_path)
@@ -144,7 +147,7 @@ def test_vasp_local_failure_propagates_status(
 
 
 def test_vasp_local_usr1_signal_cleans_running(
-    fake_cluster, tmp_path: Path, monkeypatch
+    fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A USR1 signal mid-run removes RUNNING before the job dies."""
     monkeypatch.chdir(tmp_path)
@@ -191,7 +194,7 @@ def test_vasp_local_usr1_signal_cleans_running(
 
 @pytest.mark.parametrize('no_backup', [False, True])
 def test_vasp_incar_py_mark_uses_subclass(
-    fake_cluster, tmp_path: Path, monkeypatch, no_backup: bool
+    fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_backup: bool
 ) -> None:
     """INCAR.py wrapper generates a script using MRFASEVasp, not a patch."""
     monkeypatch.chdir(tmp_path)
@@ -217,7 +220,7 @@ def test_vasp_incar_py_mark_uses_subclass(
 
 
 def test_vasp_incar_py_local_executes_body(
-    fake_cluster, tmp_path: Path, monkeypatch
+    fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """INCAR.py wrapper runs the user body and cleans the UNCONVERGED marker."""
     _use_test_python(monkeypatch)
@@ -241,7 +244,10 @@ def test_vasp_incar_py_local_executes_body(
     assert (tmp_path / "POTCAR").read_text() == "LEXCH = PE\n"
 
 
-def test_vasp_mark_multiple_dirs(fake_cluster, tmp_path: Path, monkeypatch) -> None:
+def test_vasp_mark_multiple_dirs(
+        fake_cluster,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """--dir runs the full mark pipeline once per directory."""
     monkeypatch.chdir(tmp_path)
     for name in ("d1", "d2"):
@@ -261,7 +267,10 @@ def test_vasp_mark_multiple_dirs(fake_cluster, tmp_path: Path, monkeypatch) -> N
     assert (tmp_path / "d2" / "sub").exists()
 
 
-def test_vasp_already_converged_exits(fake_cluster, converged_vasp_dir, monkeypatch) -> None:
+def test_vasp_already_converged_exits(
+        fake_cluster,
+        converged_vasp_dir: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """README convergence check: a converged directory exits without re-running."""
     monkeypatch.chdir(converged_vasp_dir)
 
@@ -270,7 +279,10 @@ def test_vasp_already_converged_exits(fake_cluster, converged_vasp_dir, monkeypa
     assert rc == 1
 
 
-def test_vasp_incar_chain_rotation(fake_cluster, converged_vasp_dir, monkeypatch) -> None:
+def test_vasp_incar_chain_rotation(
+        fake_cluster,
+        converged_vasp_dir: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """README "converged + INCAR.*": the first INCAR.N is rotated into INCAR."""
     monkeypatch.chdir(converged_vasp_dir)
 
@@ -294,7 +306,10 @@ def test_vasp_incar_chain_rotation(fake_cluster, converged_vasp_dir, monkeypatch
 # --- GPU --------------------------------------------------------------------
 
 
-def test_gpu_mark_with_default_include(fake_cluster, tmp_path: Path, monkeypatch) -> None:
+def test_gpu_mark_with_default_include(
+        fake_cluster,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """An explicit project setup replaces group setup but keeps scheduler settings."""
     group = tmp_path / "group"
     config_dir = group / "dist" / "etc"
@@ -330,7 +345,10 @@ def test_gpu_mark_with_default_include(fake_cluster, tmp_path: Path, monkeypatch
 # --- MACE -------------------------------------------------------------------
 
 
-def test_mace_mark_with_split(fake_cluster, tmp_path: Path, monkeypatch) -> None:
+def test_mace_mark_with_split(
+        fake_cluster,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """README mace-finetune example: split data into train/val and mark."""
     monkeypatch.chdir(tmp_path)
     shutil.copy(FIXTURES / "structures.xyz", tmp_path / "structures.xyz")
@@ -360,7 +378,7 @@ def test_mace_mark_with_split(fake_cluster, tmp_path: Path, monkeypatch) -> None
     assert "val.xyz" in heads
 
 
-def test_mace_bootstrap(fake_cluster, tmp_path: Path, monkeypatch) -> None:
+def test_mace_bootstrap(fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """README: first run in an empty dir bootstraps INCAR.toml and exits 1."""
     monkeypatch.chdir(tmp_path)
 
@@ -370,7 +388,10 @@ def test_mace_bootstrap(fake_cluster, tmp_path: Path, monkeypatch) -> None:
     assert (tmp_path / "INCAR.toml").exists()
 
 
-def test_mace_runfile_override(fake_cluster, tmp_path: Path, monkeypatch) -> None:
+def test_mace_runfile_override(
+        fake_cluster,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """README: RUNFILE.sh replaces the canned two-stage workflow."""
     monkeypatch.chdir(tmp_path)
     shutil.copy(FIXTURES / "structures.xyz", tmp_path / "structures.xyz")
@@ -397,7 +418,7 @@ def test_mace_runfile_override(fake_cluster, tmp_path: Path, monkeypatch) -> Non
 # --- gpu --------------------------------------------------------------------
 
 
-def test_gpu_mark(fake_cluster, tmp_path: Path, monkeypatch) -> None:
+def test_gpu_mark(fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """README gorun gpu --mark wraps the RUNFILE in the heredoc."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / "RUNFILE.sh").write_text("#!/bin/sh\ntouch gpu_ran\n")
@@ -411,7 +432,10 @@ def test_gpu_mark(fake_cluster, tmp_path: Path, monkeypatch) -> None:
     assert "GORUN_WRAPPER" in sub
 
 
-def test_gpu_local_executes_runfile(fake_cluster, tmp_path: Path, monkeypatch) -> None:
+def test_gpu_local_executes_runfile(
+        fake_cluster,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """README gorun gpu --local actually runs the RUNFILE."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / "RUNFILE.sh").write_text("#!/bin/sh\ntouch gpu_ran\n")
@@ -430,7 +454,11 @@ def test_gpu_local_executes_runfile(fake_cluster, tmp_path: Path, monkeypatch) -
     'flag', ['', '--no-clean', '--no-backup'], ids=['default', 'no_clean', 'no_backup'],
 )
 def test_resubmit_backup_policy(
-        fake_cluster, tmp_path: Path, monkeypatch, software: str, flag: str) -> None:
+        fake_cluster,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        software: str,
+        flag: str) -> None:
     """Log preservation and skipping backups can be selected independently."""
     job = tmp_path / 'job'
     previous_backup = job / 'gorun_2'
@@ -477,7 +505,7 @@ def test_resubmit_backup_policy(
 # --- batch submission -------------------------------------------------------
 
 
-def test_batch_submission(fake_cluster, tmp_path: Path, monkeypatch) -> None:
+def test_batch_submission(fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """README "Batch Submission": gorun-all-ready.sh submits marked dirs."""
     for name in ("d1", "d2"):
         d = tmp_path / name

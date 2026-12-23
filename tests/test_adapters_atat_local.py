@@ -118,7 +118,7 @@ def test_prepare_inputs_is_noop(tmp_path: Path) -> None:
 # --- setup_commands ---------------------------------------------------------
 
 
-def test_setup_commands_delegates_to_vasp(monkeypatch) -> None:
+def test_setup_commands_delegates_to_vasp(monkeypatch: pytest.MonkeyPatch) -> None:
     """The heredoc inherits the VASP module environment."""
     cfg = {"vasp": {"setup": "module load vasp"}}
 

@@ -12,6 +12,7 @@ import argparse
 import gzip
 import shutil
 from pathlib import Path
+from unittest.mock import create_autospec
 
 import pytest
 from rich.console import Console
@@ -126,7 +127,10 @@ def _struct_with_source(source_dir: str) -> _StructureStub:
 
 
 @pytest.mark.parametrize('absolute', [False, True], ids=['relative', 'absolute'])
-def test_copy_structures_to_source_path(monkeypatch, tmp_path: Path, absolute) -> None:
+def test_copy_structures_to_source_path(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        absolute) -> None:
     """Relative and absolute source paths are copied under their basename."""
     monkeypatch.chdir(tmp_path)
     src = tmp_path / "run"
@@ -226,7 +230,7 @@ def test_print_incar_groups_omits_ignored_diff() -> None:
 ## diff_incar
 
 
-def test_diff_incar_reads_and_groups(tmp_path: Path, capsys) -> None:
+def test_diff_incar_reads_and_groups(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """INCAR files are read, grouped, and reported with exit code 0."""
     a = tmp_path / "a"
     b = tmp_path / "b"
@@ -242,7 +246,7 @@ def test_diff_incar_reads_and_groups(tmp_path: Path, capsys) -> None:
     assert "ENCUT:600.0" in out
 
 
-def test_diff_incar_missing_incar_warns(tmp_path: Path, capsys) -> None:
+def test_diff_incar_missing_incar_warns(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """A directory without INCAR warns and is skipped, not fatal."""
     good = tmp_path / "a"
     missing = tmp_path / "b"
@@ -340,17 +344,23 @@ def _diff_args(dirs, *, energy_tol=3, copy_to=None) -> argparse.Namespace:
     )
 
 
+def _patch_structure_reader(
+        monkeypatch: pytest.MonkeyPatch,
+        structures: list[_FakeStructure]) -> None:
+    """Supply preloaded structures and match them by their test keys."""
+    reader = create_autospec(_read_structures, return_value = structures)
+    monkeypatch.setattr(mrf_diff, '_read_structures', reader)
+    monkeypatch.setattr(mrf_diff, 'StructureMatcher', _FakeMatcher)
+
+
 def test_diff_structures_groups_by_similarity(
-    monkeypatch, tmp_path: Path, capsys
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Identical structures collapse into one group printed as Energy=N/A."""
     s1 = _FakeStructure(str(tmp_path / "a"), key="si")
     s2 = _FakeStructure(str(tmp_path / "b"), key="si")
     s3 = _FakeStructure(str(tmp_path / "c"), key="other")
-    monkeypatch.setattr(
-        mrf_diff, "_read_structures", lambda *a, **k: [s1, s2, s3]
-    )
-    monkeypatch.setattr(mrf_diff, "StructureMatcher", _FakeMatcher)
+    _patch_structure_reader(monkeypatch, [s1, s2, s3])
 
     diff_structures(_diff_args(["a", "b", "c"]))
 
@@ -361,13 +371,12 @@ def test_diff_structures_groups_by_similarity(
 
 
 def test_diff_structures_energy_mismatch_splits_groups(
-    monkeypatch, tmp_path: Path, capsys
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Same key but different energies are kept in separate groups."""
     s1 = _FakeStructure(str(tmp_path / "a"), key="si", energy=1.0)
     s2 = _FakeStructure(str(tmp_path / "b"), key="si", energy=2.0)
-    monkeypatch.setattr(mrf_diff, "_read_structures", lambda *a, **k: [s1, s2])
-    monkeypatch.setattr(mrf_diff, "StructureMatcher", _FakeMatcher)
+    _patch_structure_reader(monkeypatch, [s1, s2])
 
     diff_structures(_diff_args(["a", "b"]))
 
@@ -380,13 +389,12 @@ def test_diff_structures_energy_mismatch_splits_groups(
 
 
 def test_diff_structures_equal_energy_groups_together(
-    monkeypatch, tmp_path: Path, capsys
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Same key and same energy collapse into one group (energy matches)."""
     s1 = _FakeStructure(str(tmp_path / "a"), key="si", energy=1.0)
     s2 = _FakeStructure(str(tmp_path / "b"), key="si", energy=1.0)
-    monkeypatch.setattr(mrf_diff, "_read_structures", lambda *a, **k: [s1, s2])
-    monkeypatch.setattr(mrf_diff, "StructureMatcher", _FakeMatcher)
+    _patch_structure_reader(monkeypatch, [s1, s2])
 
     diff_structures(_diff_args(["a", "b"]))
 
@@ -397,7 +405,7 @@ def test_diff_structures_equal_energy_groups_together(
 
 
 def test_diff_structures_copy_to(
-    monkeypatch, tmp_path: Path, capsys
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """--copy-to copies the first (unique) structure of every group."""
     src1 = tmp_path / "src1"
@@ -408,8 +416,7 @@ def test_diff_structures_copy_to(
     (src2 / "marker").write_text("2")
     s1 = _FakeStructure(str(src1), key="si")
     s2 = _FakeStructure(str(src2), key="other")
-    monkeypatch.setattr(mrf_diff, "_read_structures", lambda *a, **k: [s1, s2])
-    monkeypatch.setattr(mrf_diff, "StructureMatcher", _FakeMatcher)
+    _patch_structure_reader(monkeypatch, [s1, s2])
     out = tmp_path / "out"
 
     diff_structures(_diff_args(["x"], copy_to=str(out)))
@@ -418,7 +425,7 @@ def test_diff_structures_copy_to(
     assert (out / "src2" / "marker").read_text() == "2"
 
 
-def test_diff_structures_real_poscar(tmp_path: Path, capsys) -> None:
+def test_diff_structures_real_poscar(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """End-to-end grouping of identical POSCAR directories."""
     dirs = [
         _make_dir(tmp_path / "a", with_vasprun=False),

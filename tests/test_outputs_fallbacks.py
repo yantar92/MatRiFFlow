@@ -9,6 +9,7 @@ pymatgen's parser. Disk fallbacks use small, plain or compressed log files.
 """
 
 import os
+from pathlib import Path
 from unittest.mock import create_autospec
 
 import pytest
@@ -34,7 +35,7 @@ def _assert_timing_stats(stats: RunTimingStats) -> None:
 
 
 @pytest.mark.parametrize('cache_kind', ['lines', 'text', 'empty_lines'])
-def test_outcar_cached_data_needs_no_file(tmp_path, cache_kind) -> None:
+def test_outcar_cached_data_needs_no_file(tmp_path: Path, cache_kind) -> None:
     """Both cache formats work without disk access; even an empty cache wins."""
     outcar = Outcar.__new__(Outcar)
     outcar.filename = str(tmp_path / 'nonexistent_OUTCAR')
@@ -57,7 +58,7 @@ def test_outcar_cached_data_needs_no_file(tmp_path, cache_kind) -> None:
 
 
 @pytest.mark.parametrize('filename', ['OUTCAR', 'OUTCAR.gz'])
-def test_outcar_without_cache_reads_disk(tmp_path, filename) -> None:
+def test_outcar_without_cache_reads_disk(tmp_path: Path, filename) -> None:
     """Legacy objects without caches read plain and compressed OUTCAR files."""
     path = tmp_path / filename
     with zopen(path, mode='wt', encoding='utf-8') as stream:
@@ -72,7 +73,7 @@ def test_outcar_without_cache_reads_disk(tmp_path, filename) -> None:
 
 
 @pytest.mark.parametrize('error_type', [IndexError, OSError, ValueError])
-def test_outcar_final_forces_unreadable_table(monkeypatch, error_type) -> None:
+def test_outcar_final_forces_unreadable_table(monkeypatch: pytest.MonkeyPatch, error_type) -> None:
     """Expected table-reading failures leave final forces unknown."""
     read_table = create_autospec(
         Outcar.read_table_pattern, side_effect=error_type('unreadable force table'))
@@ -85,7 +86,7 @@ def test_outcar_final_forces_unreadable_table(monkeypatch, error_type) -> None:
 
 
 @pytest.mark.parametrize('table', [None, []])
-def test_outcar_final_forces_absent_table(monkeypatch, table) -> None:
+def test_outcar_final_forces_absent_table(monkeypatch: pytest.MonkeyPatch, table) -> None:
     """No parsed rows means unknown forces, not an empty force array."""
     read_table = create_autospec(Outcar.read_table_pattern, return_value=table)
     monkeypatch.setattr(Outcar, 'read_table_pattern', read_table)
@@ -95,7 +96,7 @@ def test_outcar_final_forces_absent_table(monkeypatch, table) -> None:
 
 
 @pytest.mark.parametrize('path_kind', ['missing', 'file', 'empty_directory'])
-def test_vasplog_from_dir_without_logs(tmp_path, path_kind) -> None:
+def test_vasplog_from_dir_without_logs(tmp_path: Path, path_kind) -> None:
     """Missing paths, regular files and empty directories produce no parsers."""
     path = tmp_path / 'source'
     if path_kind == 'file':
@@ -108,7 +109,7 @@ def test_vasplog_from_dir_without_logs(tmp_path, path_kind) -> None:
     assert Vasplog.from_dir(path) == []
 
 
-def test_vasplog_from_dir_orders_logs_by_mtime(tmp_path) -> None:
+def test_vasplog_from_dir_orders_logs_by_mtime(tmp_path: Path) -> None:
     """Directory parsing orders logs by age, ignoring OUTCAR and directories."""
     older = tmp_path / 'stdout'
     newer = tmp_path / 'slurm-1.out'
@@ -127,7 +128,9 @@ def test_vasplog_from_dir_orders_logs_by_mtime(tmp_path) -> None:
     assert logs[1].progress is logs[1].progress
 
 
-def test_vasplog_oversized_file_warns_and_reads_prefix(tmp_path, monkeypatch) -> None:
+def test_vasplog_oversized_file_warns_and_reads_prefix(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """Oversized files warn and leave records beyond the read limit unparsed."""
     first_line = 'BRMIX: very serious problems\n'
     path = tmp_path / 'stdout'

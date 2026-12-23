@@ -13,6 +13,10 @@ values we compute and the decisions we make around the pymatgen calls
 
 from __future__ import annotations
 
+import operator
+from pathlib import Path
+from unittest.mock import create_autospec
+
 import numpy as np
 import pytest
 from pymatgen.core import DummySpecies, Lattice, Structure
@@ -94,10 +98,11 @@ def test_structure_strain_identical_is_zero(cscl: Structure) -> None:
 
 
 @pytest.fixture
-def unmatched_displacement(cscl, monkeypatch) -> Structure:
+def unmatched_displacement(cscl, monkeypatch: pytest.MonkeyPatch) -> Structure:
     """A displaced CsCl copy with structure matching forbidden."""
-    def reject_matching(*args, **kwargs):
-        raise AssertionError('get_matched_structure should not be called')
+    reject_matching = create_autospec(
+        get_matched_structure,
+        side_effect = AssertionError('get_matched_structure should not be called'))
     monkeypatch.setattr(structure_module, 'get_matched_structure', reject_matching)
     moved = cscl.copy()
     moved.translate_sites([0], [0.2, 0, 0], frac_coords=True)
@@ -413,17 +418,19 @@ def test_structure_perturb_honours_selective_dynamics(
 
 
 def test_structure_perturb_gives_up_after_100_attempts(
-        cscl: Structure, monkeypatch) -> None:
+        cscl: Structure, monkeypatch: pytest.MonkeyPatch) -> None:
     """A never-valid perturbation raises after 100 attempts."""
     calls: list[int] = []
 
-    def _always_invalid(structure, frac_tol: float = 0.5) -> bool:
-        # The initial assertion must pass; every loop check then fails.
+    def _valid_only_on_first_call(
+            structure: Structure,
+            frac_tol: float = 0.5) -> bool:
+        """Pass the initial validity check, then reject every perturbation."""
         calls.append(1)
         return len(calls) == 1
 
     monkeypatch.setattr(
-        structure_module, "structure_is_valid2", _always_invalid)
+        structure_module, 'structure_is_valid2', _valid_only_on_first_call)
     with pytest.raises(ValueError, match="100 attempts"):
         structure_perturb(cscl, distance=0.1)
     assert len(calls) == 102  # 1 assert + 101 loop iterations
@@ -432,7 +439,7 @@ def test_structure_perturb_gives_up_after_100_attempts(
 # --- MRFStructure -----------------------------------------------------------
 
 
-def test_mrfstructure_to_writes_vac(tmp_path) -> None:
+def test_mrfstructure_to_writes_vac(tmp_path: Path) -> None:
     """The X dummy species is written as Vac in str.out."""
     struct = MRFStructure.from_structure(
         Structure(Lattice.cubic(4.0), ["Li", DummySpecies("X")],
@@ -452,7 +459,7 @@ def test_mrfstructure_to_atat_without_filename() -> None:
     assert "X0+" not in text
 
 
-def test_mrfstructure_from_file_reads_vac(tmp_path) -> None:
+def test_mrfstructure_from_file_reads_vac(tmp_path: Path) -> None:
     """A str.out with Vac is read back as an MRFStructure with X species."""
     struct = MRFStructure.from_structure(
         Structure(Lattice.cubic(4.0), ["Li", DummySpecies("X")],
@@ -475,7 +482,7 @@ def test_mrfstructure_from_structure_preserves_sites(cscl: Structure) -> None:
     assert np.allclose(converted.frac_coords, cscl.frac_coords)
 
 
-def test_mrfstructure_from_file_non_atat(cscl: Structure, tmp_path) -> None:
+def test_mrfstructure_from_file_non_atat(cscl: Structure, tmp_path: Path) -> None:
     """Reading a non-str.out file delegates to pymatgen's reader.
 
     The parsed result is still cast to MRFStructure (the subclass), not
@@ -500,7 +507,7 @@ def test_mrfstructure_to_non_atat(cscl: Structure) -> None:
     assert Structure.from_str(out, fmt="poscar").composition == cscl.composition
 
 
-def test_mrfstructure_from_file_sort_and_merge(tmp_path) -> None:
+def test_mrfstructure_from_file_sort_and_merge(tmp_path: Path) -> None:
     """The .out reader honours sort and merge_tol."""
     struct = MRFStructure.from_structure(
         Structure(Lattice.cubic(4.0), ["Li", "Na"], [[0, 0, 0], [0.4, 0, 0]]))
@@ -644,8 +651,7 @@ def test_structure_matches_custom_cmp_fun(cscl: Structure) -> None:
     assert calls == [(cscl, cscl)]
 
 
-def test_worker_wrapper(cscl: Structure, monkeypatch) -> None:
+def test_worker_wrapper(cscl: Structure, monkeypatch: pytest.MonkeyPatch) -> None:
     """_worker_wrapper unpacks args and calls the global worker."""
-    monkeypatch.setattr(
-        structure_module, "_global_worker", lambda a, b: a is b)
+    monkeypatch.setattr(structure_module, '_global_worker', operator.is_)
     assert structure_module._worker_wrapper((cscl, cscl)) is True

@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from matrifflow.gorun.vasp_calculator import MRFASEVasp
@@ -19,7 +21,7 @@ def test_build_pp_list_empty() -> None:
     assert calc._build_pp_list(atoms=None) == []
 
 
-def test_write_potcar_is_noop(tmp_path) -> None:
+def test_write_potcar_is_noop(tmp_path: Path) -> None:
     """write_potcar does not create a POTCAR file."""
     calc = MRFASEVasp(directory=str(tmp_path), txt="-")
     calc.write_potcar(directory=str(tmp_path))

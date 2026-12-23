@@ -21,7 +21,7 @@ import matrifflow.gorun.gorun_atat_local as gorun_atat_local
 from matrifflow.gorun.adapters.atat_local import AtatLocalAdapter
 
 
-def test_main_prepends_atat_local_subcommand(monkeypatch) -> None:
+def test_main_prepends_atat_local_subcommand(monkeypatch: pytest.MonkeyPatch) -> None:
     """Explicit argv is forwarded as ``gorun atat-local --local <argv>``."""
     main = create_autospec(gorun.main, return_value=0)
     monkeypatch.setattr(gorun, "main", main)
@@ -29,7 +29,7 @@ def test_main_prepends_atat_local_subcommand(monkeypatch) -> None:
     main.assert_called_once_with(["atat-local", "--local", "-d"])
 
 
-def test_main_no_args_uses_sys_argv(monkeypatch) -> None:
+def test_main_no_args_uses_sys_argv(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without argv, the process argv is read and forwarded."""
     main = create_autospec(gorun.main, return_value=0)
     monkeypatch.setattr(gorun, "main", main)
@@ -38,18 +38,20 @@ def test_main_no_args_uses_sys_argv(monkeypatch) -> None:
     main.assert_called_once_with(["atat-local", "--local", "foo"])
 
 
-def test_main_propagates_return_code(monkeypatch) -> None:
+def test_main_propagates_return_code(monkeypatch: pytest.MonkeyPatch) -> None:
     """The gorun exit code is returned unchanged."""
-    monkeypatch.setattr(gorun, "main", lambda argv: 3)
+    monkeypatch.setattr(gorun, "main", create_autospec(gorun.main, return_value=3))
     assert gorun_atat_local.main([]) == 3
 
 
-def test_vasp_launch_log_policy(monkeypatch, tmp_path: Path) -> None:
+def test_vasp_launch_log_policy(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Opt-in augments only the built-in VASP argv, without changing later runs."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / "ATAT").mkdir()
-    monkeypatch.setattr(gorun_atat_local, "MRFVaspDir",
-                        lambda _: SimpleNamespace(converged=False))
+    monkeypatch.setattr(
+        gorun_atat_local, "MRFVaspDir",
+        create_autospec(gorun_atat_local.MRFVaspDir, return_value=SimpleNamespace(converged=False)),
+    )
     launch = create_autospec(
         subprocess.run, return_value=subprocess.CompletedProcess(args=[], returncode=1),
     )

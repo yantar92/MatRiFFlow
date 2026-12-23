@@ -19,6 +19,7 @@ exercising the full grid scan + symmetry dedup path.
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -625,7 +626,7 @@ def test_negative_limit_randomly_samples_subset() -> None:
     assert len(positions) == len(set(positions)) == 3
 
 
-def test_negative_limit_shuffles_angle_grid(monkeypatch) -> None:
+def test_negative_limit_shuffles_angle_grid(monkeypatch: pytest.MonkeyPatch) -> None:
     """A negative limit shuffles the molecule's Euler-angle grid."""
     molecule = Molecule(["Na", "Na"], [[0, 0, 0], [3.0, 0, 0]])
     host = Structure(
@@ -633,18 +634,12 @@ def test_negative_limit_shuffles_angle_grid(monkeypatch) -> None:
     transformer = InsertMoleculeTransformation(
         molecule, step=4.0, anglestep=np.pi / 2, matcher=None)
 
-    shuffled = []
-    real_shuffle = np.random.shuffle
-
-    def spy_shuffle(array) -> None:
-        shuffled.append(array)
-        real_shuffle(array)
-
-    monkeypatch.setattr(np.random, "shuffle", spy_shuffle)
+    shuffle = Mock(wraps = np.random.shuffle)
+    monkeypatch.setattr(np.random, 'shuffle', shuffle)
 
     transformer.all_inserts(host, limit=-2)
 
-    assert any(array is transformer._candidate_angles for array in shuffled)
+    assert any(call.args[0] is transformer._candidate_angles for call in shuffle.call_args_list)
 
 
 def test_is_one_to_many() -> None:

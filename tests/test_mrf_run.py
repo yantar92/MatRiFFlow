@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 from unittest.mock import create_autospec
 
+import pytest
+
 import matrifflow.pymatgen.cli.mrf_run as mrf_run
 
 
@@ -35,7 +37,7 @@ def test_add_args_empty_tail() -> None:
 ## run
 
 
-def test_run_forwards_argv_and_prog(monkeypatch) -> None:
+def test_run_forwards_argv_and_prog(monkeypatch: pytest.MonkeyPatch) -> None:
     """run() forwards args.argv to gorun_main with a fixed prog."""
     main = create_autospec(mrf_run.gorun_main, return_value=3)
     monkeypatch.setattr(mrf_run, 'gorun_main', main)
@@ -44,7 +46,7 @@ def test_run_forwards_argv_and_prog(monkeypatch) -> None:
     main.assert_called_once_with(['vasp', '--dir', 'x'], prog='mrf run')
 
 
-def test_run_defaults_to_empty_argv(monkeypatch) -> None:
+def test_run_defaults_to_empty_argv(monkeypatch: pytest.MonkeyPatch) -> None:
     """run() falls back to an empty argv list when the attribute is absent."""
     main = create_autospec(mrf_run.gorun_main, return_value=0)
     monkeypatch.setattr(mrf_run, 'gorun_main', main)

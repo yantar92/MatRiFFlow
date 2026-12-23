@@ -36,7 +36,7 @@ pytestmark = pytest.mark.heavy
 
 
 @pytest.fixture(autouse=True)
-def _no_toml(monkeypatch):
+def _no_toml(monkeypatch: pytest.MonkeyPatch):
     """Keep the constructor from reading a real INCAR.toml in cwd."""
     monkeypatch.setattr(mace_mod, "read_incar_toml", lambda: {})
 
@@ -142,7 +142,7 @@ def test_constructor_cli_kwargs_set_attributes() -> None:
     assert adapter.seed == 3
 
 
-def test_constructor_toml_scalars_and_sections(monkeypatch) -> None:
+def test_constructor_toml_scalars_and_sections(monkeypatch: pytest.MonkeyPatch) -> None:
     """TOML top-level scalars and section tables are merged in."""
     monkeypatch.setattr(
         mace_mod,
@@ -161,7 +161,7 @@ def test_constructor_toml_scalars_and_sections(monkeypatch) -> None:
     assert adapter._train_args["lr"] == 0.001
 
 
-def test_constructor_cli_overrides_toml(monkeypatch) -> None:
+def test_constructor_cli_overrides_toml(monkeypatch: pytest.MonkeyPatch) -> None:
     """Explicit CLI kwargs win over INCAR.toml values."""
     monkeypatch.setattr(
         mace_mod,
@@ -173,7 +173,7 @@ def test_constructor_cli_overrides_toml(monkeypatch) -> None:
     assert adapter.model_path == "m_toml"
 
 
-def test_constructor_incar_overrides_section_routing(monkeypatch) -> None:
+def test_constructor_incar_overrides_section_routing(monkeypatch: pytest.MonkeyPatch) -> None:
     """--incar SECTION.KEY routes explicitly; bare keys auto-route."""
     adapter = _make(
         incar_overrides={
@@ -185,7 +185,7 @@ def test_constructor_incar_overrides_section_routing(monkeypatch) -> None:
     assert adapter._train_args["batch_size"] == "12"
 
 
-def test_constructor_bootstrap_raises(monkeypatch) -> None:
+def test_constructor_bootstrap_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     """No TOML and no CLI input writes a reference and raises ValueError."""
     monkeypatch.setattr(mace_mod, "read_incar_toml", lambda: {})
     writes = create_autospec(mace_mod.write_incar_toml_sections, return_value=None)
@@ -204,7 +204,9 @@ def test_constructor_validate_missing_required_raises() -> None:
 # --- validate_environment ---------------------------------------------------
 
 
-def test_validate_environment_missing_files(monkeypatch, tmp_path: Path) -> None:
+def test_validate_environment_missing_files(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> None:
     """Missing foundation model or replay file raises FileNotFoundError."""
     adapter = _make()
     monkeypatch.chdir(tmp_path)
@@ -212,7 +214,7 @@ def test_validate_environment_missing_files(monkeypatch, tmp_path: Path) -> None
         adapter.validate_environment()
 
 
-def test_validate_environment_ok(monkeypatch, tmp_path: Path) -> None:
+def test_validate_environment_ok(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Existing files pass validation."""
     adapter = _make()
     monkeypatch.chdir(tmp_path)
@@ -224,7 +226,7 @@ def test_validate_environment_ok(monkeypatch, tmp_path: Path) -> None:
 # --- is_valid_input / is_converged / has_previous_output --------------------
 
 
-def test_is_valid_input(monkeypatch, tmp_path: Path) -> None:
+def test_is_valid_input(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """True only when at least one data source file exists."""
     adapter = _make(data_path="data.xyz")
     monkeypatch.chdir(tmp_path)
@@ -233,7 +235,7 @@ def test_is_valid_input(monkeypatch, tmp_path: Path) -> None:
     assert adapter.is_valid_input(tmp_path) is True
 
 
-def test_is_converged(monkeypatch, tmp_path: Path) -> None:
+def test_is_converged(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """True when the output model exists and is non-empty."""
     adapter = _make(new_model_name="out.model")
     monkeypatch.chdir(tmp_path)
@@ -242,7 +244,7 @@ def test_is_converged(monkeypatch, tmp_path: Path) -> None:
     assert adapter.is_converged(tmp_path) is True
 
 
-def test_has_previous_output(monkeypatch, tmp_path: Path) -> None:
+def test_has_previous_output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """True when a prior-run marker exists."""
     adapter = _make(new_model_name="out.model")
     monkeypatch.chdir(tmp_path)
@@ -334,7 +336,7 @@ def test_train_stage_swa_ema_off(tmp_path: Path) -> None:
 # --- prepare_inputs ---------------------------------------------------------
 
 
-def test_prepare_inputs_orchestration(monkeypatch, tmp_path: Path) -> None:
+def test_prepare_inputs_orchestration(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """prepare_inputs writes back INCAR.toml and regenerates train/heads."""
     adapter = _make()
     writes = create_autospec(mace_mod.write_incar_toml_sections, return_value=None)

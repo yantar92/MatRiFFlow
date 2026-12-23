@@ -11,6 +11,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 from pathlib import Path
+from unittest.mock import create_autospec
 
 import pytest
 
@@ -65,23 +66,33 @@ def test_class_attributes() -> None:
 # --- validate_environment ---------------------------------------------------
 
 
-def test_validate_environment_missing_commands_raises(monkeypatch) -> None:
+def test_validate_environment_missing_commands_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     """Missing maps and pollmach both are reported in the OSError."""
-    monkeypatch.setattr(shutil, "which", lambda cmd: None)
+    monkeypatch.setattr(shutil, "which", create_autospec(shutil.which, return_value=None))
     with pytest.raises(OSError, match="maps, pollmach"):
         _adapter().validate_environment()
 
 
-def test_validate_environment_missing_single_command(monkeypatch) -> None:
+def test_validate_environment_missing_single_command(monkeypatch: pytest.MonkeyPatch) -> None:
     """Only the absent command is named."""
-    monkeypatch.setattr(shutil, "which", lambda cmd: None if cmd == "maps" else cmd)
+
+    def which(cmd: str) -> str | None:
+        """Report maps missing while leaving other commands available."""
+        return None if cmd == "maps" else cmd
+
+    monkeypatch.setattr(shutil, "which", which)
     with pytest.raises(OSError, match="maps"):
         _adapter().validate_environment()
 
 
-def test_validate_environment_ok(monkeypatch) -> None:
+def test_validate_environment_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     """With both commands present, VASP validation is delegated to."""
-    monkeypatch.setattr(shutil, "which", lambda cmd: f"/usr/bin/{cmd}")
+
+    def which(cmd: str) -> str:
+        """Report CMD as installed under /usr/bin."""
+        return f"/usr/bin/{cmd}"
+
+    monkeypatch.setattr(shutil, "which", which)
 
     calls: list[str] = []
 
@@ -105,7 +116,7 @@ def test_is_valid_input_requires_lat(tmp_path: Path) -> None:
     assert _adapter().is_valid_input(tmp_path) is False
 
 
-def test_is_valid_input_bad_prototype(monkeypatch, tmp_path: Path) -> None:
+def test_is_valid_input_bad_prototype(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A lat.in whose prototype VASP input fails to build is invalid."""
     (tmp_path / "lat.in").touch()
 
@@ -117,7 +128,7 @@ def test_is_valid_input_bad_prototype(monkeypatch, tmp_path: Path) -> None:
     assert _adapter().is_valid_input(tmp_path) is False
 
 
-def test_is_valid_input_ok(monkeypatch, tmp_path: Path) -> None:
+def test_is_valid_input_ok(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A lat.in with a working prototype input set is valid, and the
     scratch directory is removed afterwards."""
     (tmp_path / "lat.in").touch()
@@ -177,7 +188,7 @@ def test_prepare_inputs_no_lock_files(tmp_path: Path) -> None:
 # --- setup_commands ---------------------------------------------------------
 
 
-def test_setup_commands_delegates_to_vasp(monkeypatch) -> None:
+def test_setup_commands_delegates_to_vasp(monkeypatch: pytest.MonkeyPatch) -> None:
     """The maps wrapper inherits the VASP module environment."""
     cfg = {"vasp": {"setup": "module load vasp"}}
 
