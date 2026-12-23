@@ -22,7 +22,7 @@ import time
 import warnings
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 
 import numpy as np
 import pytest
@@ -954,45 +954,45 @@ def test_converged_neb_unconverged_image(neb_with_converged_image) -> None:
 def test_timeout_handler_raises() -> None:
     """timeout_handler always raises TimeoutException."""
     with pytest.raises(TimeoutException):
-        timeout_handler(None, None)
+        timeout_handler(signal.SIGINT, None)
 
 
-def test_getitem_timeout_returns_none(tmp_path, monkeypatch) -> None:
-    """A TimeoutException from parsing is swallowed into None (and cached)."""
-    _write_poscar(tmp_path, a=5.0)
-
-    def _timeout(*args, **kwargs):
-        raise TimeoutException()
-
-    monkeypatch.setattr(Poscar, "from_file", classmethod(_timeout))
-    d = MRFVaspDir(str(tmp_path))
-    assert d["POSCAR"] is None
-    assert d["POSCAR"] is None  # cached, not re-parsed
+def test_getitem_timeout_returns_none(tmp_path: Path) -> None:
+    """Cache a timed-out parse as None without retrying the same file."""
+    _write_poscar(tmp_path, a = 5.0)
+    directory = MRFVaspDir(str(tmp_path))
+    with patch.object(Poscar, 'from_file', autospec = True, side_effect = TimeoutException) as parse:
+        assert directory['POSCAR'] is None
+        assert directory['POSCAR'] is None
+        parse.assert_called_once_with(tmp_path / 'POSCAR')
 
 
-def test_getitem_arms_and_disarms_alarm(tmp_path, monkeypatch) -> None:
-    """Parsing arms SIGALRM with TIMEOUT, then disarms it on success."""
-    _write_poscar(tmp_path, a=5.0)
-    alarm = Mock(return_value=0)
-    monkeypatch.setattr(signal, "alarm", alarm)
-    d = MRFVaspDir(str(tmp_path))
-    d["POSCAR"]
-    assert alarm.call_args_list == [call(MRFVaspDir.TIMEOUT), call(0)]
-
-
-def test_getitem_timeout_disarms_alarm(tmp_path, monkeypatch) -> None:
-    """A TimeoutException is swallowed and the alarm is disarmed."""
-    _write_poscar(tmp_path, a=5.0)
-    alarm = Mock(return_value=0)
-
-    def _timeout(*args, **kwargs):
-        raise TimeoutException()
-
-    monkeypatch.setattr(Poscar, "from_file", classmethod(_timeout))
-    monkeypatch.setattr(signal, "alarm", alarm)
-    d = MRFVaspDir(str(tmp_path))
-    assert d["POSCAR"] is None
-    assert alarm.call_args_list == [call(MRFVaspDir.TIMEOUT), call(0)]
+@pytest.mark.skipif(not hasattr(signal, 'alarm'), reason = 'SIGALRM not available')
+@pytest.mark.parametrize('timeout', [False, True], ids = ['success', 'timeout'])
+def test_getitem_arms_and_disarms_alarm(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        timeout: bool) -> None:
+    """Arm SIGALRM before parsing and disarm it on both success and timeout."""
+    _write_poscar(tmp_path, a = 5.0)
+    directory = MRFVaspDir(str(tmp_path))
+    calls = Mock()
+    # Autospec does not enforce the built-in alarm signature. Check its calls below.
+    calls.alarm.return_value = 0
+    monkeypatch.setattr(signal, 'alarm', calls.alarm)
+    effect = TimeoutException if timeout else Poscar.from_file
+    with patch.object(Poscar, 'from_file', autospec = True, side_effect = effect) as parse:
+        calls.attach_mock(parse, 'parse')
+        result = directory['POSCAR']
+    if timeout:
+        assert result is None
+    else:
+        assert isinstance(result, Poscar)
+    assert calls.mock_calls == [
+        call.alarm(MRFVaspDir.TIMEOUT),
+        call.parse(tmp_path / 'POSCAR'),
+        call.alarm(0),
+    ]
 
 
 # --- Group F: directory / cache infrastructure --------------------------------
@@ -1075,18 +1075,16 @@ def test_lmdb_cache_version_mismatch_discarded(
     assert second["INCAR"] is not None  # re-parsed, not misread
 
 
-def test_flush_cache_restores_on_failure(isolated_lmdb_cache, monkeypatch) -> None:
+def test_flush_cache_restores_on_failure(isolated_lmdb_cache) -> None:
     """flush_cache restores pending writes when the LMDB write fails."""
-    MRFVaspDir._add_pending_write("key1", {"a": 1})
+    MRFVaspDir._add_pending_write('key1', {'a': 1})
 
-    def _fail(*args, **kwargs):
-        return False
-
-    monkeypatch.setattr(MRFVaspDir, "_lmdb_set_many", _fail)
-    MRFVaspDir.flush_cache()
+    with patch.object(MRFVaspDir, '_lmdb_set_many', autospec = True, return_value = False) as write:
+        MRFVaspDir.flush_cache()
+        write.assert_called_once_with({'key1': {'a': 1}})
 
     with MRFVaspDir._pending_lock:
-        assert MRFVaspDir._pending_writes["key1"] == {"a": 1}
+        assert MRFVaspDir._pending_writes['key1'] == {'a': 1}
 
 
 def test_lmdb_evict_on_map_full(isolated_lmdb_cache, monkeypatch) -> None:
