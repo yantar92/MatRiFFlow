@@ -139,7 +139,7 @@ def _write_neb_tree(dirpath: Path, nimages: int = 1) -> None:
 
 
 @pytest.fixture
-def isolated_lmdb_cache(tmp_path, monkeypatch):
+def isolated_lmdb_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Redirect the LMDB cache to a per-test dir and reset class state."""
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     MRFVaspDir._lmdb_env = None
@@ -197,7 +197,7 @@ def test_final_energy(converged_vasp_dir) -> None:
     assert isinstance(d.final_energy, float)
 
 
-def test_final_energy_incomplete_oszicar(tmp_path, isolated_lmdb_cache) -> None:
+def test_final_energy_incomplete_oszicar(tmp_path: Path, isolated_lmdb_cache) -> None:
     """An unfinished OSZICAR returns the latest recorded E0, skipping empty steps."""
     fixture = Path(__file__).parent / 'fixtures' / 'vasp_incomplete_oszicar' / 'OSZICAR'
     shutil.copy(fixture, tmp_path / 'OSZICAR')
@@ -215,7 +215,7 @@ def test_final_energy_incomplete_oszicar(tmp_path, isolated_lmdb_cache) -> None:
     assert directory.final_energy_reliable == 'unconverged'
 
 
-def test_final_energy_outcar_fallback_incomplete_vasprun(tmp_path) -> None:
+def test_final_energy_outcar_fallback_incomplete_vasprun(tmp_path: Path) -> None:
     """final_energy falls back to OUTCAR when vasprun.xml is unparseable.
 
     Regression: an incomplete vasprun.xml used to short-circuit the
@@ -236,7 +236,7 @@ def test_final_energy_outcar_fallback_incomplete_vasprun(tmp_path) -> None:
 @pytest.mark.parametrize('ionic_steps', [[], [{}], [{'mag': 1.0}, {}]])
 @pytest.mark.parametrize('use_vasprun', [True, False])
 def test_final_energy_skips_oszicar_without_energy(
-        tmp_path, isolated_lmdb_cache, ionic_steps, use_vasprun) -> None:
+        tmp_path: Path, isolated_lmdb_cache, ionic_steps, use_vasprun) -> None:
     """An OSZICAR without E0 falls through to XML, then OUTCAR."""
     directory = MRFVaspDir(tmp_path)
     directory.refresh()
@@ -254,7 +254,7 @@ def test_final_energy_skips_oszicar_without_energy(
 
 @pytest.mark.parametrize('energy', [None, 'unavailable', 0])
 def test_final_energy_invalid_outcar_records_warning(
-        tmp_path, isolated_lmdb_cache, energy) -> None:
+        tmp_path: Path, isolated_lmdb_cache, energy) -> None:
     """A non-float OUTCAR energy becomes NaN with a structured diagnostic."""
     (tmp_path / 'UNCONVERGED').touch()
     directory = MRFVaspDir(tmp_path)
@@ -270,7 +270,7 @@ def test_final_energy_invalid_outcar_records_warning(
     assert repeated == []
 
 
-def test_final_energy_missing_returns_nan(tmp_path, isolated_lmdb_cache) -> None:
+def test_final_energy_missing_returns_nan(tmp_path: Path, isolated_lmdb_cache) -> None:
     """No energy source yields NaN."""
     directory = MRFVaspDir(tmp_path)
     with pytest.warns(VaspWarning, match='Reading final energy'):
@@ -299,14 +299,14 @@ def test_max_force_below_ediffg(converged_relax_vasp_dir) -> None:
     assert 0.0 <= d.max_force() < abs(ediffg)
 
 
-def test_max_force_no_outcar(tmp_path) -> None:
+def test_max_force_no_outcar(tmp_path: Path) -> None:
     """max_force is None when there is no OUTCAR."""
     (tmp_path / "INCAR").write_text("ENCUT = 500\n")
     d = MRFVaspDir(str(tmp_path))
     assert d.max_force() is None
 
 
-def test_max_force_prefers_vasprun(tmp_path) -> None:
+def test_max_force_prefers_vasprun(tmp_path: Path) -> None:
     """max_force reads vasprun.xml when present, before OUTCAR."""
     d = MRFVaspDir(str(tmp_path))
     d.refresh()
@@ -317,7 +317,7 @@ def test_max_force_prefers_vasprun(tmp_path) -> None:
     assert d.max_force() == pytest.approx(3.0)
 
 
-def test_max_force_outcar_fallback_when_vasprun_forces_missing(tmp_path) -> None:
+def test_max_force_outcar_fallback_when_vasprun_forces_missing(tmp_path: Path) -> None:
     """max_force falls back to OUTCAR when vasprun has no final forces."""
     d = MRFVaspDir(str(tmp_path))
     d.refresh()
@@ -330,7 +330,7 @@ def test_max_force_outcar_fallback_when_vasprun_forces_missing(tmp_path) -> None
 
 @pytest.mark.parametrize('ionic_steps', [None, []])
 def test_max_force_outcar_fallback_without_ionic_steps(
-        tmp_path, isolated_lmdb_cache, ionic_steps) -> None:
+        tmp_path: Path, isolated_lmdb_cache, ionic_steps) -> None:
     """Missing or empty XML ionic steps do not hide usable OUTCAR forces."""
     directory = MRFVaspDir(tmp_path)
     directory.refresh()
@@ -342,7 +342,7 @@ def test_max_force_outcar_fallback_without_ionic_steps(
 
 
 def test_max_force_partial_constraints_from_contcar(
-        tmp_path, isolated_lmdb_cache) -> None:
+        tmp_path: Path, isolated_lmdb_cache) -> None:
     """CONTCAR constraints mask components, not entire partially fixed atoms."""
     structure = Structure(
         Lattice.cubic(10.0), ['Li', 'Na'], [[0, 0, 0], [0.5, 0.5, 0.5]],
@@ -359,7 +359,7 @@ def test_max_force_partial_constraints_from_contcar(
 
 @pytest.mark.parametrize('forces', [None, []])
 def test_max_force_unavailable_forces(
-        tmp_path, isolated_lmdb_cache, forces) -> None:
+        tmp_path: Path, isolated_lmdb_cache, forces) -> None:
     """Absent or empty OUTCAR forces produce None in either constraint mode."""
     directory = MRFVaspDir(tmp_path)
     directory.refresh()
@@ -392,20 +392,20 @@ def test_lmdb_cache_round_trip(converged_vasp_dir, isolated_lmdb_cache) -> None:
     assert second["INCAR"] is not None
 
 
-def test_initial_structure_from_poscar(tmp_path) -> None:
+def test_initial_structure_from_poscar(tmp_path: Path) -> None:
     """initial_structure reads POSCAR when no previous run exists."""
     _write_poscar(tmp_path, a=5.0)
     d = MRFVaspDir(str(tmp_path))
     assert d.initial_structure.lattice.a == pytest.approx(5.0)
 
 
-def test_initial_structure_none_without_structure(tmp_path) -> None:
+def test_initial_structure_none_without_structure(tmp_path: Path) -> None:
     """initial_structure is None when no POSCAR/vasprun is present."""
     d = MRFVaspDir(str(tmp_path))
     assert d.initial_structure is None
 
 
-def test_initial_structure_follows_prev_dirs(tmp_path) -> None:
+def test_initial_structure_follows_prev_dirs(tmp_path: Path) -> None:
     """initial_structure walks gorun_* back to the earliest structure."""
     _write_poscar(tmp_path, a=5.0)  # current run
     _write_poscar(tmp_path / "gorun_1", a=4.0)  # previous run
@@ -415,7 +415,7 @@ def test_initial_structure_follows_prev_dirs(tmp_path) -> None:
     assert d.initial_structure.lattice.a == pytest.approx(3.0)
 
 
-def test_initial_structure_ignores_prev_dir_without_poscar(tmp_path) -> None:
+def test_initial_structure_ignores_prev_dir_without_poscar(tmp_path: Path) -> None:
     """A gorun_* dir without POSCAR is not treated as a previous run."""
     _write_poscar(tmp_path, a=5.0)
     (tmp_path / "gorun_1").mkdir()  # no POSCAR -> excluded
@@ -424,7 +424,7 @@ def test_initial_structure_ignores_prev_dir_without_poscar(tmp_path) -> None:
     assert d.initial_structure.lattice.a == pytest.approx(5.0)
 
 
-def test_prev_dirs_requires_poscar_and_sorts(tmp_path) -> None:
+def test_prev_dirs_requires_poscar_and_sorts(tmp_path: Path) -> None:
     """prev_dirs lists only gorun_* dirs with a POSCAR, sorted by path."""
     _write_poscar(tmp_path / "gorun_1", a=4.0)
     (tmp_path / "gorun_2").mkdir()  # no POSCAR -> excluded
@@ -435,14 +435,14 @@ def test_prev_dirs_requires_poscar_and_sorts(tmp_path) -> None:
     assert [Path(p.path).name for p in prevs] == ["gorun_0", "gorun_1"]
 
 
-def test_prev_dirs_returns_empty_list(tmp_path) -> None:
+def test_prev_dirs_returns_empty_list(tmp_path: Path) -> None:
     """prev_dirs always returns a list, empty when no gorun_* dirs exist."""
     _write_poscar(tmp_path, a=5.0)
     d = MRFVaspDir(str(tmp_path))
     assert d.prev_dirs() == []
 
 
-def test_getitem_returns_parsed_file(tmp_path) -> None:
+def test_getitem_returns_parsed_file(tmp_path: Path) -> None:
     """__getitem__ parses a known file name into its parser object."""
     _write_poscar(tmp_path, a=5.0)
     d = MRFVaspDir(str(tmp_path))
@@ -451,7 +451,7 @@ def test_getitem_returns_parsed_file(tmp_path) -> None:
     assert poscar.structure.lattice.a == pytest.approx(5.0)
 
 
-def test_getitem_auto_resolves_compressed(tmp_path) -> None:
+def test_getitem_auto_resolves_compressed(tmp_path: Path) -> None:
     """__getitem__ falls back to a compressed variant when absent."""
     _write_poscar(tmp_path, a=5.0)
     poscar_path = tmp_path / "POSCAR"
@@ -465,7 +465,7 @@ def test_getitem_auto_resolves_compressed(tmp_path) -> None:
     assert poscar.structure.lattice.a == pytest.approx(5.0)
 
 
-def test_getitem_exact_name_preferred(tmp_path) -> None:
+def test_getitem_exact_name_preferred(tmp_path: Path) -> None:
     """Exact name wins when both compressed and uncompressed exist."""
     _write_poscar(tmp_path, a=5.0)
     _write_poscar(tmp_path, a=6.0, filename="POSCAR.tmp")
@@ -477,7 +477,7 @@ def test_getitem_exact_name_preferred(tmp_path) -> None:
     assert d["POSCAR.gz"].structure.lattice.a == pytest.approx(6.0)
 
 
-def test_getitem_explicit_compressed_no_fallback(tmp_path) -> None:
+def test_getitem_explicit_compressed_no_fallback(tmp_path: Path) -> None:
     """An explicit .gz request does not resolve to the uncompressed file."""
     _write_poscar(tmp_path, a=5.0)
     d = MRFVaspDir(str(tmp_path))
@@ -485,14 +485,14 @@ def test_getitem_explicit_compressed_no_fallback(tmp_path) -> None:
     assert d["POSCAR.gz"] is None
 
 
-def test_getitem_missing_file_returns_none(tmp_path) -> None:
+def test_getitem_missing_file_returns_none(tmp_path: Path) -> None:
     """__getitem__ returns None for a file name that does not exist."""
     _write_poscar(tmp_path, a=5.0)
     d = MRFVaspDir(str(tmp_path))
     assert d["does_not_exist"] is None
 
 
-def test_getitem_unknown_present_file_raises(tmp_path) -> None:
+def test_getitem_unknown_present_file_raises(tmp_path: Path) -> None:
     """__getitem__ raises RuntimeError for a present, unmapped file."""
     _write_poscar(tmp_path, a=5.0)
     (tmp_path / "README.txt").write_text("not a VASP file\n")
@@ -501,7 +501,7 @@ def test_getitem_unknown_present_file_raises(tmp_path) -> None:
         d["README.txt"]
 
 
-def test_getitem_unparseable_file_returns_none(tmp_path) -> None:
+def test_getitem_unparseable_file_returns_none(tmp_path: Path) -> None:
     """__getitem__ returns None (and caches None) for a broken file."""
     (tmp_path / "POSCAR").write_text("garbage\nnot a POSCAR\n")
     d = MRFVaspDir(str(tmp_path))
@@ -510,7 +510,7 @@ def test_getitem_unparseable_file_returns_none(tmp_path) -> None:
 
 
 @pytest.mark.skipif(not hasattr(signal, "alarm"), reason="SIGALRM not available")
-def test_getitem_unparseable_disarms_alarm(tmp_path) -> None:
+def test_getitem_unparseable_disarms_alarm(tmp_path: Path) -> None:
     """A failed parse leaves no SIGALRM pending.
 
     Regression: the failure path used to skip ``signal.alarm(0)``,
@@ -523,7 +523,7 @@ def test_getitem_unparseable_disarms_alarm(tmp_path) -> None:
     assert signal.alarm(0) == 0  # no alarm left armed
 
 
-def test_len_and_iter_exclude_default(tmp_path) -> None:
+def test_len_and_iter_exclude_default(tmp_path: Path) -> None:
     """len/iter expose file names and skip the default EXCLUDE_PATTERNS."""
     _write_poscar(tmp_path, a=5.0)
     (tmp_path / "INCAR").write_text("ENCUT = 500\n")
@@ -533,7 +533,7 @@ def test_len_and_iter_exclude_default(tmp_path) -> None:
     assert len(d) == 2
 
 
-def test_len_and_iter_extra_exclude(tmp_path) -> None:
+def test_len_and_iter_extra_exclude(tmp_path: Path) -> None:
     """Constructor exclude_patterns extend the default exclusions."""
     _write_poscar(tmp_path, a=5.0)
     (tmp_path / "custom.log").write_text("log\n")
@@ -542,14 +542,14 @@ def test_len_and_iter_extra_exclude(tmp_path) -> None:
     assert len(d) == 1
 
 
-def test_logs_empty(tmp_path) -> None:
+def test_logs_empty(tmp_path: Path) -> None:
     """logs() is empty when no VASP log files are present."""
     _write_poscar(tmp_path, a=5.0)
     d = MRFVaspDir(str(tmp_path))
     assert d.logs() == []
 
 
-def test_logs_discovers_slurm(tmp_path) -> None:
+def test_logs_discovers_slurm(tmp_path: Path) -> None:
     """logs() parses slurm output into a Vasplog."""
     _write_poscar(tmp_path, a=5.0)
     (tmp_path / "slurm.out").write_text("some slurm output\n")
@@ -561,7 +561,7 @@ def test_logs_discovers_slurm(tmp_path) -> None:
 # --- final_structure / energy family -------------------------------
 
 
-def test_final_structure_prefers_contcar(tmp_path) -> None:
+def test_final_structure_prefers_contcar(tmp_path: Path) -> None:
     """final_structure returns CONTCAR when present, over POSCAR/vasprun."""
     _write_poscar(tmp_path, a=5.0)
     _write_poscar(tmp_path, a=6.0, filename="CONTCAR")
@@ -578,14 +578,14 @@ def test_final_structure_vasprun_fallback(converged_vasp_dir) -> None:
     assert len(structure) == 1
 
 
-def test_final_structure_none_without_contcar_or_vasprun(tmp_path) -> None:
+def test_final_structure_none_without_contcar_or_vasprun(tmp_path: Path) -> None:
     """final_structure is None when neither CONTCAR nor vasprun is present."""
     _write_poscar(tmp_path, a=5.0)
     d = MRFVaspDir(str(tmp_path))
     assert d.final_structure is None
 
 
-def test_structure_is_deprecated_alias(tmp_path) -> None:
+def test_structure_is_deprecated_alias(tmp_path: Path) -> None:
     """structure warns and delegates to final_structure."""
     _write_poscar(tmp_path, a=5.0)
     _write_poscar(tmp_path, a=6.0, filename="CONTCAR")
@@ -620,7 +620,7 @@ def test_total_magnetization(converged_vasp_dir) -> None:
     assert isinstance(d.total_magnetization, float)
 
 
-def test_total_magnetization_none_without_oszicar(tmp_path) -> None:
+def test_total_magnetization_none_without_oszicar(tmp_path: Path) -> None:
     """total_magnetization is None without an OSZICAR."""
     _write_poscar(tmp_path, a=5.0)
     d = MRFVaspDir(str(tmp_path))
@@ -637,7 +637,7 @@ def test_converged_electronic_outcar_fallback(converged_vasp_dir) -> None:
     assert d.converged_electronic is True
 
 
-def test_converged_sequence_false_with_pending_incar(tmp_path) -> None:
+def test_converged_sequence_false_with_pending_incar(tmp_path: Path) -> None:
     """converged_sequence is False when INCAR.[0-9]+ files remain."""
     _write_poscar(tmp_path, a=5.0)
     (tmp_path / "INCAR.1").write_text("ENCUT = 500\n")
@@ -645,14 +645,14 @@ def test_converged_sequence_false_with_pending_incar(tmp_path) -> None:
     assert d.converged_sequence is False
 
 
-def test_converged_sequence_true(tmp_path) -> None:
+def test_converged_sequence_true(tmp_path: Path) -> None:
     """converged_sequence is True when no INCAR.[0-9]+ files remain."""
     _write_poscar(tmp_path, a=5.0)
     d = MRFVaspDir(str(tmp_path))
     assert d.converged_sequence is True
 
 
-def test_converged_manual_false_with_marker(tmp_path) -> None:
+def test_converged_manual_false_with_marker(tmp_path: Path) -> None:
     """converged_manual is False when an UNCONVERGED marker is present."""
     _write_poscar(tmp_path, a=5.0)
     (tmp_path / "UNCONVERGED").write_text("")
@@ -660,7 +660,7 @@ def test_converged_manual_false_with_marker(tmp_path) -> None:
     assert d.converged_manual is False
 
 
-def test_converged_manual_true(tmp_path) -> None:
+def test_converged_manual_true(tmp_path: Path) -> None:
     """converged_manual is True without an UNCONVERGED marker."""
     _write_poscar(tmp_path, a=5.0)
     d = MRFVaspDir(str(tmp_path))
@@ -670,14 +670,14 @@ def test_converged_manual_true(tmp_path) -> None:
 # --- checks and constrained forces ----------------------------------
 
 
-def test_check_displacements_true(tmp_path) -> None:
+def test_check_displacements_true(tmp_path: Path) -> None:
     """check_displacements passes for an unchanged structure."""
     _write_grid_poscars(tmp_path)
     d = MRFVaspDir(str(tmp_path))
     assert d.check_displacements() is True
 
 
-def test_check_displacements_false_warns(tmp_path) -> None:
+def test_check_displacements_false_warns(tmp_path: Path) -> None:
     """check_displacements warns and fails for a large displacement."""
     _write_grid_poscars(tmp_path, displace=(0, (0.5, 0.5, 0.5)))
     d = MRFVaspDir(str(tmp_path))
@@ -685,14 +685,14 @@ def test_check_displacements_false_warns(tmp_path) -> None:
         assert d.check_displacements() is False
 
 
-def test_selective_dynamics_none(tmp_path) -> None:
+def test_selective_dynamics_none(tmp_path: Path) -> None:
     """_selective_dynamics is None without selective dynamics."""
     _write_poscar(tmp_path, a=5.0)
     d = MRFVaspDir(str(tmp_path))
     assert d._selective_dynamics() is None
 
 
-def test_selective_dynamics_from_poscar(tmp_path) -> None:
+def test_selective_dynamics_from_poscar(tmp_path: Path) -> None:
     """_selective_dynamics reads flags from a POSCAR with constraints."""
     _write_sd_poscar(tmp_path)
     d = MRFVaspDir(str(tmp_path))
@@ -701,7 +701,7 @@ def test_selective_dynamics_from_poscar(tmp_path) -> None:
     assert np.array_equal(sd, [[True, True, True], [False, False, False]])
 
 
-def test_max_force_constrained(tmp_path) -> None:
+def test_max_force_constrained(tmp_path: Path) -> None:
     """max_force ignores fixed atoms unless include_constrained=True."""
     _write_sd_poscar(tmp_path)
     d = MRFVaspDir(str(tmp_path))
@@ -712,7 +712,7 @@ def test_max_force_constrained(tmp_path) -> None:
     assert d.max_force(include_constrained=True) == pytest.approx(5.0)
 
 
-def test_max_force_all_constrained_returns_none(tmp_path) -> None:
+def test_max_force_all_constrained_returns_none(tmp_path: Path) -> None:
     """max_force is None when every atom is fixed."""
     structure = Structure(
         lattice=[[10.0, 0.0, 0.0], [0.0, 10.0, 0.0], [0.0, 0.0, 10.0]],
@@ -730,7 +730,7 @@ def test_max_force_all_constrained_returns_none(tmp_path) -> None:
     assert d.max_force() is None
 
 
-def test_check_framework_symmetry_true(tmp_path) -> None:
+def test_check_framework_symmetry_true(tmp_path: Path) -> None:
     """check_framework_symmetry passes for an unchanged framework."""
     _write_poscar(tmp_path, a=10.0)
     _write_poscar(tmp_path, a=10.0, filename="CONTCAR")
@@ -738,7 +738,7 @@ def test_check_framework_symmetry_true(tmp_path) -> None:
     assert d.check_framework_symmetry() is True
 
 
-def test_check_framework_symmetry_false_warns(tmp_path) -> None:
+def test_check_framework_symmetry_false_warns(tmp_path: Path) -> None:
     """check_framework_symmetry warns and fails when the lattice changes.
 
     A cubic -> tetragonal distortion of a single Li atom changes the
@@ -782,7 +782,7 @@ def test_check_framework_symmetry_flags_distorted_graphite(
     assert d.warnings.has("framework_symmetry")
 
 
-def test_check_framework_symmetry_small_displacement_warns(tmp_path) -> None:
+def test_check_framework_symmetry_small_displacement_warns(tmp_path: Path) -> None:
     """A space-group change warns.
 
     Regression: the displacement gate (``max_threshold``) suppressed
@@ -802,7 +802,7 @@ def test_check_framework_symmetry_small_displacement_warns(tmp_path) -> None:
 # --- NEB ------------------------------------------------------------
 
 
-def test_nebp_false(tmp_path) -> None:
+def test_nebp_false(tmp_path: Path) -> None:
     """nebp is False when INCAR has no IMAGES tag."""
     (tmp_path / "INCAR").write_text("ENCUT = 500\n")
     d = MRFVaspDir(str(tmp_path))
@@ -810,14 +810,14 @@ def test_nebp_false(tmp_path) -> None:
     assert d.neb_dirs() is None
 
 
-def test_nebp_true(tmp_path) -> None:
+def test_nebp_true(tmp_path: Path) -> None:
     """nebp is True when INCAR has an IMAGES tag."""
     (tmp_path / "INCAR").write_text("IMAGES = 1\n")
     d = MRFVaspDir(str(tmp_path))
     assert d.nebp is True
 
 
-def test_neb_dirs_includes_ends(tmp_path) -> None:
+def test_neb_dirs_includes_ends(tmp_path: Path) -> None:
     """neb_dirs lists all image dirs (ends included) by default."""
     _write_neb_tree(tmp_path, nimages=1)
     d = MRFVaspDir(str(tmp_path))
@@ -826,7 +826,7 @@ def test_neb_dirs_includes_ends(tmp_path) -> None:
     assert [Path(p.path).name for p in dirs] == ["00", "01", "02"]
 
 
-def test_neb_dirs_excludes_ends(tmp_path) -> None:
+def test_neb_dirs_excludes_ends(tmp_path: Path) -> None:
     """neb_dirs(include_ends=False) drops the first and last images."""
     _write_neb_tree(tmp_path, nimages=1)
     d = MRFVaspDir(str(tmp_path))
@@ -835,7 +835,7 @@ def test_neb_dirs_excludes_ends(tmp_path) -> None:
     assert [Path(p.path).name for p in dirs] == ["01"]
 
 
-def test_mtime_detects_file_change(tmp_path) -> None:
+def test_mtime_detects_file_change(tmp_path: Path) -> None:
     """mtime() reflects a change to a file that matters in the directory."""
     (tmp_path / "INCAR").write_text("ENCUT = 500\n")
     d = MRFVaspDir(str(tmp_path))
@@ -844,7 +844,7 @@ def test_mtime_detects_file_change(tmp_path) -> None:
     assert d.mtime() > before
 
 
-def test_mtime_compressed_vasprun(tmp_path) -> None:
+def test_mtime_compressed_vasprun(tmp_path: Path) -> None:
     """mtime() prefers vasprun.xml.gz over the INCAR fallback."""
     (tmp_path / "INCAR").write_text("ENCUT = 500\n")
     vasprun = tmp_path / "vasprun.xml.gz"
@@ -856,7 +856,7 @@ def test_mtime_compressed_vasprun(tmp_path) -> None:
     assert d.mtime() == pytest.approx(future)
 
 
-def test_output_mtime_compressed_vasprun(tmp_path) -> None:
+def test_output_mtime_compressed_vasprun(tmp_path: Path) -> None:
     """output_mtime() resolves a compressed vasprun.xml."""
     vasprun = tmp_path / "vasprun.xml.gz"
     with gzip.open(vasprun, "wb") as f_out:
@@ -867,7 +867,7 @@ def test_output_mtime_compressed_vasprun(tmp_path) -> None:
     assert d.output_mtime() == pytest.approx(future)
 
 
-def test_output_mtime_none_without_output(tmp_path) -> None:
+def test_output_mtime_none_without_output(tmp_path: Path) -> None:
     """output_mtime() is None without OUTCAR/vasprun, unlike mtime()."""
     (tmp_path / "INCAR").write_text("ENCUT = 500\n")
     d = MRFVaspDir(str(tmp_path))
@@ -875,7 +875,7 @@ def test_output_mtime_none_without_output(tmp_path) -> None:
     assert d.mtime() is not None  # mtime() falls back to INCAR
 
 
-def test_output_mtime_outcar_wins(tmp_path) -> None:
+def test_output_mtime_outcar_wins(tmp_path: Path) -> None:
     """output_mtime() prefers OUTCAR over a newer vasprun.xml."""
     outcar = tmp_path / "OUTCAR"
     outcar.write_text("x")
@@ -886,7 +886,7 @@ def test_output_mtime_outcar_wins(tmp_path) -> None:
     assert d.output_mtime() == pytest.approx(os.path.getmtime(str(outcar)))
 
 
-def test_output_mtime_vasprun_fallback(tmp_path) -> None:
+def test_output_mtime_vasprun_fallback(tmp_path: Path) -> None:
     """output_mtime() uses vasprun.xml when OUTCAR is absent."""
     vasprun = tmp_path / "vasprun.xml"
     vasprun.write_text("<modeling/>")
@@ -896,7 +896,7 @@ def test_output_mtime_vasprun_fallback(tmp_path) -> None:
     assert d.output_mtime() == pytest.approx(future)
 
 
-def test_output_mtime_compressed_outcar(tmp_path) -> None:
+def test_output_mtime_compressed_outcar(tmp_path: Path) -> None:
     """output_mtime() resolves a gzipped OUTCAR."""
     outcar = tmp_path / "OUTCAR.gz"
     with gzip.open(outcar, "wb") as f_out:
@@ -907,7 +907,7 @@ def test_output_mtime_compressed_outcar(tmp_path) -> None:
     assert d.output_mtime() == pytest.approx(future)
 
 
-def test_output_mtime_neb_max(tmp_path) -> None:
+def test_output_mtime_neb_max(tmp_path: Path) -> None:
     """output_mtime() reports the latest image mtime for NEB."""
     (tmp_path / "INCAR").write_text("IMAGES = 1\n")
     for name in ("00", "01", "02"):
@@ -998,7 +998,7 @@ def test_getitem_arms_and_disarms_alarm(
 # --- Group F: directory / cache infrastructure --------------------------------
 
 
-def test_read_vaspdirs_recurses(tmp_path) -> None:
+def test_read_vaspdirs_recurses(tmp_path: Path) -> None:
     """read_vaspdirs finds VASP dirs recursively, skipping non-VASP dirs."""
     _write_poscar(tmp_path / "a", a=5.0)
     (tmp_path / "b").mkdir()
@@ -1011,7 +1011,7 @@ def test_read_vaspdirs_recurses(tmp_path) -> None:
     assert names == {"a", "b", "d/nested"}
 
 
-def test_read_vaspdirs_path_filter(tmp_path) -> None:
+def test_read_vaspdirs_path_filter(tmp_path: Path) -> None:
     """read_vaspdirs applies path_filter to exclude directories."""
     _write_poscar(tmp_path / "keep", a=5.0)
     _write_poscar(tmp_path / "skip", a=6.0)
@@ -1021,7 +1021,7 @@ def test_read_vaspdirs_path_filter(tmp_path) -> None:
     assert set(result) == {str(tmp_path / "keep")}
 
 
-def test_read_vaspdirs_multiple_roots(tmp_path) -> None:
+def test_read_vaspdirs_multiple_roots(tmp_path: Path) -> None:
     """read_vaspdirs accepts a list of roots."""
     r1 = tmp_path / "r1"
     r2 = tmp_path / "r2"
@@ -1032,7 +1032,7 @@ def test_read_vaspdirs_multiple_roots(tmp_path) -> None:
     assert set(result) == {str(r1), str(r2)}
 
 
-def test_refresh_reparses_after_change(tmp_path) -> None:
+def test_refresh_reparses_after_change(tmp_path: Path) -> None:
     """refresh() re-parses files whose mtime (hash) changed."""
     incar_path = tmp_path / "INCAR"
     incar_path.write_text("ENCUT = 500\n")
@@ -1046,7 +1046,7 @@ def test_refresh_reparses_after_change(tmp_path) -> None:
     assert d["INCAR"]["ENCUT"] == 600
 
 
-def test_mtime_considers_prev_dirs(tmp_path) -> None:
+def test_mtime_considers_prev_dirs(tmp_path: Path) -> None:
     """mtime() reflects files in previous gorun_* directories."""
     _write_poscar(tmp_path, a=5.0)
     _write_poscar(tmp_path / "gorun_1", a=4.0)
@@ -1087,7 +1087,7 @@ def test_flush_cache_restores_on_failure(isolated_lmdb_cache) -> None:
         assert MRFVaspDir._pending_writes['key1'] == {'a': 1}
 
 
-def test_lmdb_evict_on_map_full(isolated_lmdb_cache, monkeypatch) -> None:
+def test_lmdb_evict_on_map_full(isolated_lmdb_cache, monkeypatch: pytest.MonkeyPatch) -> None:
     """A shrunken map overflows and evicts the oldest entries.
 
     ``MAP_SIZE`` is shrunk far below its default so a handful of small

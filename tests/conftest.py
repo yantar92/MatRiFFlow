@@ -131,7 +131,7 @@ _VASP_CORE_INPUT_FILES = ("INCAR", "POSCAR", "KPOINTS")
 
 
 @pytest.fixture
-def vasp_input_dir(tmp_path: Path, monkeypatch) -> Path:
+def vasp_input_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A minimal VASP input directory that the real helpers accept.
 
     Copies the committed ``INCAR``/``POSCAR``/``KPOINTS`` fixtures and
@@ -190,7 +190,7 @@ def stub_adapter() -> Mock:
 
 
 @pytest.fixture
-def fake_cluster(monkeypatch, tmp_path):
+def fake_cluster(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     """Build a fake cluster boundary for end-to-end integration tests.
 
     Creates a ``fakebin/`` directory of executable shims (=sbatch=,
