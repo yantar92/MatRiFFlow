@@ -713,7 +713,7 @@ def test_derive_multiple_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 
 
 @pytest.fixture
-def nonempty_derive_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def nonempty_derive_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """An input run and occupied output directory for overwrite-policy tests."""
     run = tmp_path / "run"
     run.mkdir()
@@ -724,7 +724,7 @@ def nonempty_derive_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     return run
 
 
-def test_derive_overwrite(nonempty_derive_output) -> None:
+def test_derive_overwrite(nonempty_derive_output: Path) -> None:
     """A non-empty output dir is overwritten (with a warning) by default."""
     ins = _DeriveInputSet('SCF')
     args = _derive_args(nonempty_derive_output, output='out',
@@ -734,7 +734,7 @@ def test_derive_overwrite(nonempty_derive_output) -> None:
     assert ins.written == "out"
 
 
-def test_derive_skip_non_empty(nonempty_derive_output) -> None:
+def test_derive_skip_non_empty(nonempty_derive_output: Path) -> None:
     """overwrite_output=False skips a non-empty output dir."""
     ins = _DeriveInputSet("SCF")
     args = _derive_args(nonempty_derive_output, output="out", overwrite_output="False",

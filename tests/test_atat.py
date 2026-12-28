@@ -28,23 +28,24 @@ def _sublattice() -> Structure:
 # --- check_volume_distortion -------------------------------------------------
 
 
-def test_check_volume_distortion_accepts_small_strain(scale_lattice) -> None:
+def test_check_volume_distortion_accepts_small_strain() -> None:
     """A small lattice distortion is below the default threshold."""
     sublattice = _sublattice()
-    assert check_volume_distortion(sublattice, scale_lattice(sublattice, 1.02))
+    deformed = sublattice.apply_strain([0.02, 0, 0], inplace=False)
+    assert check_volume_distortion(sublattice, deformed)
 
 
-def test_check_volume_distortion_rejects_large_strain(scale_lattice) -> None:
+def test_check_volume_distortion_rejects_large_strain() -> None:
     """A large lattice distortion exceeds the default threshold."""
     sublattice = _sublattice()
-    assert not check_volume_distortion(
-        sublattice, scale_lattice(sublattice, 1.30))
+    deformed = sublattice.apply_strain([0.30, 0, 0], inplace=False)
+    assert not check_volume_distortion(sublattice, deformed)
 
 
-def test_check_volume_distortion_threshold_override(scale_lattice) -> None:
+def test_check_volume_distortion_threshold_override() -> None:
     """A custom threshold changes the accept/reject decision."""
     sublattice = _sublattice()
-    deformed = scale_lattice(sublattice, 1.30)
+    deformed = sublattice.apply_strain([0.30, 0, 0], inplace=False)
     assert check_volume_distortion(sublattice, deformed, threshold=0.5)
 
 

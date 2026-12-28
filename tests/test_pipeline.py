@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import create_autospec
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
@@ -192,7 +192,7 @@ def test_backup_current_dir_does_not_compress_first(
 def test_dispatch_run_running_guard(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """A RUNNING file exits 0 before any other work."""
     monkeypatch.chdir(tmp_path)
     _setup_pipeline(monkeypatch)
@@ -203,7 +203,7 @@ def test_dispatch_run_running_guard(
 def test_dispatch_run_queued_guard(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """A queued directory exits 0."""
     monkeypatch.chdir(tmp_path)
     _setup_pipeline(monkeypatch, queued=True)
@@ -213,7 +213,7 @@ def test_dispatch_run_queued_guard(
 def test_dispatch_run_gorun_ready_guard(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """A gorun_ready file exits 0."""
     monkeypatch.chdir(tmp_path)
     _setup_pipeline(monkeypatch)
@@ -224,7 +224,7 @@ def test_dispatch_run_gorun_ready_guard(
 def test_dispatch_run_no_valid_input(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """No valid input exits 1."""
     monkeypatch.chdir(tmp_path)
     _setup_pipeline(monkeypatch)
@@ -235,7 +235,7 @@ def test_dispatch_run_no_valid_input(
 def test_dispatch_run_converged_guard(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """A converged run exits 1 when not forced."""
     monkeypatch.chdir(tmp_path)
     _setup_pipeline(monkeypatch)
@@ -246,7 +246,7 @@ def test_dispatch_run_converged_guard(
 def test_dispatch_run_unknown_server(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """An unknown server exits 1."""
     monkeypatch.chdir(tmp_path)
     _setup_pipeline(monkeypatch, server=None)
@@ -256,7 +256,7 @@ def test_dispatch_run_unknown_server(
 def test_dispatch_run_no_config_exits(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """Missing config and not --local exits 1 before resolving a server."""
     monkeypatch.chdir(tmp_path)
     _setup_pipeline(monkeypatch, config=None)
@@ -266,7 +266,7 @@ def test_dispatch_run_no_config_exits(
 def test_dispatch_run_no_queues(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """A server with no queues configured exits 1."""
     monkeypatch.chdir(tmp_path)
     config = {"testserver": {"shebang": "#!/usr/bin/env bash", "stub": {}}}
@@ -280,7 +280,7 @@ def test_dispatch_run_no_queues(
 def test_dispatch_run_mark_path(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """The --mark path writes sub and creates gorun_ready."""
     monkeypatch.chdir(tmp_path)
     _setup_pipeline(monkeypatch)
@@ -292,7 +292,7 @@ def test_dispatch_run_mark_path(
 def test_dispatch_run_throttle_loop(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """max_slurm_jobs throttles until the running job count drops below it."""
     monkeypatch.chdir(tmp_path)
     _setup_pipeline(monkeypatch)
@@ -308,7 +308,7 @@ def test_dispatch_run_throttle_loop(
 def test_dispatch_run_skip_setup_env(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """GORUN_SKIP_SETUP=1 skips the adapter setup_commands call."""
     monkeypatch.chdir(tmp_path)
     _setup_pipeline(monkeypatch)
@@ -319,7 +319,7 @@ def test_dispatch_run_skip_setup_env(
 
 
 def test_dispatch_run_sbatch_submit_success(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter: Mock
 ) -> None:
     """The non-mark, non-local path submits via sbatch and returns 0."""
     monkeypatch.chdir(tmp_path)
@@ -335,7 +335,7 @@ def test_dispatch_run_sbatch_submit_success(
 
 
 def test_dispatch_run_sbatch_submit_failure(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter: Mock
 ) -> None:
     """A non-zero sbatch exit status is reported and returns 1."""
     monkeypatch.chdir(tmp_path)
@@ -352,7 +352,7 @@ def test_dispatch_run_sbatch_submit_failure(
 def test_dispatch_run_force_bypasses_running(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """--force bypasses the RUNNING guard and reaches the mark path."""
     monkeypatch.chdir(tmp_path)
     _setup_pipeline(monkeypatch)
@@ -367,7 +367,7 @@ def test_dispatch_run_force_bypasses_running(
 def test_dispatch_run_local_no_config_falls_back(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        stub_adapter) -> None:
+        stub_adapter: Mock) -> None:
     """--local with no config file runs without resolving a server."""
     monkeypatch.chdir(tmp_path)
     load_config = create_autospec(pipeline_mod.load_config, return_value=None)
@@ -388,7 +388,7 @@ def test_dispatch_run_local_no_config_falls_back(
 
 
 def test_dispatch_run_local_honors_matching_server_section(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter: Mock
 ) -> None:
     """--local with a resolvable config uses its server section."""
     monkeypatch.chdir(tmp_path)
@@ -401,7 +401,7 @@ def test_dispatch_run_local_honors_matching_server_section(
 
 
 def test_dispatch_run_local_unmatched_server_falls_back(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter: Mock
 ) -> None:
     """--local with an unmatched host falls back to an empty section."""
     monkeypatch.chdir(tmp_path)
@@ -413,7 +413,7 @@ def test_dispatch_run_local_unmatched_server_falls_back(
 
 
 def test_dispatch_run_unknown_server_exits_without_local(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter: Mock
 ) -> None:
     """An unresolvable server exits 1 when --local is not passed."""
     monkeypatch.chdir(tmp_path)
@@ -424,7 +424,7 @@ def test_dispatch_run_unknown_server_exits_without_local(
 
 
 def test_dispatch_run_local_script_propagates_status(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter: Mock
 ) -> None:
     """The local run script exits with the computation's status, not 0."""
     monkeypatch.chdir(tmp_path)
@@ -436,7 +436,7 @@ def test_dispatch_run_local_script_propagates_status(
 
 
 def test_dispatch_run_local_script_traps_signals(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stub_adapter: Mock
 ) -> None:
     """The run script traps USR1/TERM and awaits a backgrounded body."""
     monkeypatch.chdir(tmp_path)

@@ -12,7 +12,7 @@ import argparse
 import io
 import os
 import time
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from pathlib import Path
 from unittest.mock import create_autospec
 
@@ -302,7 +302,7 @@ def test_custom_showwarning_honours_file_argument() -> None:
 
 
 @pytest.fixture(autouse=True)
-def _clear_slurm_queue_cache() -> None:
+def _clear_slurm_queue_cache() -> Iterator[None]:
     """Invalidate the ttl_cache so monkeypatches do not leak across tests."""
     mrf_status._slurm_get_queue.cache_clear()
     yield
@@ -703,7 +703,9 @@ def test_status_running_per_step(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ## status() against the real converged fixture
 
 
-def test_status_real_converged_fixture(monkeypatch: pytest.MonkeyPatch, converged_vasp_dir) -> None:
+def test_status_real_converged_fixture(
+        monkeypatch: pytest.MonkeyPatch,
+        converged_vasp_dir: Path) -> None:
     """A genuine converged run reports converged with a summary line."""
     text, code = _real_status(monkeypatch, converged_vasp_dir)
     assert code == 0

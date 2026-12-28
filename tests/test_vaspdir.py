@@ -20,6 +20,7 @@ import shutil
 import signal
 import time
 import warnings
+from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
@@ -139,7 +140,9 @@ def _write_neb_tree(dirpath: Path, nimages: int = 1) -> None:
 
 
 @pytest.fixture
-def isolated_lmdb_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def isolated_lmdb_cache(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Redirect the LMDB cache to a per-test dir and reset class state."""
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     MRFVaspDir._lmdb_env = None
@@ -155,7 +158,7 @@ def isolated_lmdb_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         MRFVaspDir._lmdb_meta_db = None
 
 
-def test_contains_by_filename(converged_vasp_dir) -> None:
+def test_contains_by_filename(converged_vasp_dir: Path) -> None:
     """``in`` checks file names, not Path objects."""
     d = MRFVaspDir(str(converged_vasp_dir))
     assert "INCAR" in d
@@ -163,7 +166,7 @@ def test_contains_by_filename(converged_vasp_dir) -> None:
     assert "nonexistent" not in d
 
 
-def test_converged_scf(converged_vasp_dir) -> None:
+def test_converged_scf(converged_vasp_dir: Path) -> None:
     """A converged SCF run is fully converged."""
     d = MRFVaspDir(str(converged_vasp_dir))
     assert d.converged is True
@@ -171,19 +174,19 @@ def test_converged_scf(converged_vasp_dir) -> None:
     assert d.converged_ionic is True
 
 
-def test_converged_ionic_is_bool(converged_vasp_dir) -> None:
+def test_converged_ionic_is_bool(converged_vasp_dir: Path) -> None:
     """converged_ionic returns a bool, not a raw OUTCAR pattern list."""
     d = MRFVaspDir(str(converged_vasp_dir))
     assert isinstance(d.converged_ionic, bool)
 
 
-def test_converged_relax(converged_relax_vasp_dir) -> None:
+def test_converged_relax(converged_relax_vasp_dir: Path) -> None:
     """A converged relaxation run is fully converged."""
     d = MRFVaspDir(str(converged_relax_vasp_dir))
     assert d.converged is True
 
 
-def test_converged_ionic_outcar_fallback(converged_relax_vasp_dir) -> None:
+def test_converged_ionic_outcar_fallback(converged_relax_vasp_dir: Path) -> None:
     """converged_ionic is read from OUTCAR when vasprun.xml is absent."""
     (converged_relax_vasp_dir / "vasprun.xml").unlink()
     d = MRFVaspDir(str(converged_relax_vasp_dir))
@@ -191,13 +194,13 @@ def test_converged_ionic_outcar_fallback(converged_relax_vasp_dir) -> None:
     assert isinstance(d.converged_ionic, bool)
 
 
-def test_final_energy(converged_vasp_dir) -> None:
+def test_final_energy(converged_vasp_dir: Path) -> None:
     """final_energy is a float for a converged run."""
     d = MRFVaspDir(str(converged_vasp_dir))
     assert isinstance(d.final_energy, float)
 
 
-def test_final_energy_incomplete_oszicar(tmp_path: Path, isolated_lmdb_cache) -> None:
+def test_final_energy_incomplete_oszicar(tmp_path: Path, isolated_lmdb_cache: None) -> None:
     """An unfinished OSZICAR returns the latest recorded E0, skipping empty steps."""
     fixture = Path(__file__).parent / 'fixtures' / 'vasp_incomplete_oszicar' / 'OSZICAR'
     shutil.copy(fixture, tmp_path / 'OSZICAR')
@@ -236,7 +239,7 @@ def test_final_energy_outcar_fallback_incomplete_vasprun(tmp_path: Path) -> None
 @pytest.mark.parametrize('ionic_steps', [[], [{}], [{'mag': 1.0}, {}]])
 @pytest.mark.parametrize('use_vasprun', [True, False])
 def test_final_energy_skips_oszicar_without_energy(
-        tmp_path: Path, isolated_lmdb_cache, ionic_steps, use_vasprun) -> None:
+        tmp_path: Path, isolated_lmdb_cache: None, ionic_steps, use_vasprun) -> None:
     """An OSZICAR without E0 falls through to XML, then OUTCAR."""
     directory = MRFVaspDir(tmp_path)
     directory.refresh()
@@ -254,7 +257,7 @@ def test_final_energy_skips_oszicar_without_energy(
 
 @pytest.mark.parametrize('energy', [None, 'unavailable', 0])
 def test_final_energy_invalid_outcar_records_warning(
-        tmp_path: Path, isolated_lmdb_cache, energy) -> None:
+        tmp_path: Path, isolated_lmdb_cache: None, energy) -> None:
     """A non-float OUTCAR energy becomes NaN with a structured diagnostic."""
     (tmp_path / 'UNCONVERGED').touch()
     directory = MRFVaspDir(tmp_path)
@@ -270,7 +273,7 @@ def test_final_energy_invalid_outcar_records_warning(
     assert repeated == []
 
 
-def test_final_energy_missing_returns_nan(tmp_path: Path, isolated_lmdb_cache) -> None:
+def test_final_energy_missing_returns_nan(tmp_path: Path, isolated_lmdb_cache: None) -> None:
     """No energy source yields NaN."""
     directory = MRFVaspDir(tmp_path)
     with pytest.warns(VaspWarning, match='Reading final energy'):
@@ -278,14 +281,14 @@ def test_final_energy_missing_returns_nan(tmp_path: Path, isolated_lmdb_cache) -
     assert not directory.warnings.has('unparseable_energy')
 
 
-def test_initial_structure_vasprun_fallback(converged_vasp_dir) -> None:
+def test_initial_structure_vasprun_fallback(converged_vasp_dir: Path) -> None:
     """Without POSCAR, the initial geometry comes from vasprun.xml."""
     (converged_vasp_dir / 'POSCAR').unlink()
     directory = MRFVaspDir(converged_vasp_dir)
     assert directory.initial_structure == directory['vasprun.xml'].initial_structure
 
 
-def test_max_force_below_ediffg(converged_relax_vasp_dir) -> None:
+def test_max_force_below_ediffg(converged_relax_vasp_dir: Path) -> None:
     """Converged means max force below |EDIFFG|, not necessarily zero.
 
     VASP's force-based convergence criterion (EDIFFG < 0) is that all
@@ -330,7 +333,7 @@ def test_max_force_outcar_fallback_when_vasprun_forces_missing(tmp_path: Path) -
 
 @pytest.mark.parametrize('ionic_steps', [None, []])
 def test_max_force_outcar_fallback_without_ionic_steps(
-        tmp_path: Path, isolated_lmdb_cache, ionic_steps) -> None:
+        tmp_path: Path, isolated_lmdb_cache: None, ionic_steps) -> None:
     """Missing or empty XML ionic steps do not hide usable OUTCAR forces."""
     directory = MRFVaspDir(tmp_path)
     directory.refresh()
@@ -342,7 +345,7 @@ def test_max_force_outcar_fallback_without_ionic_steps(
 
 
 def test_max_force_partial_constraints_from_contcar(
-        tmp_path: Path, isolated_lmdb_cache) -> None:
+        tmp_path: Path, isolated_lmdb_cache: None) -> None:
     """CONTCAR constraints mask components, not entire partially fixed atoms."""
     structure = Structure(
         Lattice.cubic(10.0), ['Li', 'Na'], [[0, 0, 0], [0.5, 0.5, 0.5]],
@@ -359,7 +362,7 @@ def test_max_force_partial_constraints_from_contcar(
 
 @pytest.mark.parametrize('forces', [None, []])
 def test_max_force_unavailable_forces(
-        tmp_path: Path, isolated_lmdb_cache, forces) -> None:
+        tmp_path: Path, isolated_lmdb_cache: None, forces) -> None:
     """Absent or empty OUTCAR forces produce None in either constraint mode."""
     directory = MRFVaspDir(tmp_path)
     directory.refresh()
@@ -368,7 +371,7 @@ def test_max_force_unavailable_forces(
     assert directory.max_force(include_constrained=True) is None
 
 
-def test_energy_accuracy_warning(converged_relax_vasp_dir) -> None:
+def test_energy_accuracy_warning(converged_relax_vasp_dir: Path) -> None:
     """An ISIF=3 relaxation records the energy-accuracy warning."""
     d = MRFVaspDir(str(converged_relax_vasp_dir))
     with warnings.catch_warnings():
@@ -377,7 +380,7 @@ def test_energy_accuracy_warning(converged_relax_vasp_dir) -> None:
     assert "energy_accuracy" in names
 
 
-def test_lmdb_cache_round_trip(converged_vasp_dir, isolated_lmdb_cache) -> None:
+def test_lmdb_cache_round_trip(converged_vasp_dir: Path, isolated_lmdb_cache: None) -> None:
     """Parsed files are cached per-file and reused on a second load."""
     first = MRFVaspDir(str(converged_vasp_dir))
     assert first["INCAR"] is not None
@@ -569,7 +572,7 @@ def test_final_structure_prefers_contcar(tmp_path: Path) -> None:
     assert d.final_structure.lattice.a == pytest.approx(6.0)
 
 
-def test_final_structure_vasprun_fallback(converged_vasp_dir) -> None:
+def test_final_structure_vasprun_fallback(converged_vasp_dir: Path) -> None:
     """final_structure falls back to vasprun final structure without CONTCAR."""
     (converged_vasp_dir / "CONTCAR").unlink()
     d = MRFVaspDir(str(converged_vasp_dir))
@@ -595,26 +598,26 @@ def test_structure_is_deprecated_alias(tmp_path: Path) -> None:
     assert structure is d.final_structure
 
 
-def test_final_energy_reliable_scf_float(converged_vasp_dir) -> None:
+def test_final_energy_reliable_scf_float(converged_vasp_dir: Path) -> None:
     """final_energy_reliable is a float for a converged SCF run (NSW=0)."""
     d = MRFVaspDir(str(converged_vasp_dir))
     assert isinstance(d.final_energy_reliable, float)
 
 
-def test_final_energy_reliable_relax_unreliable(converged_relax_vasp_dir) -> None:
+def test_final_energy_reliable_relax_unreliable(converged_relax_vasp_dir: Path) -> None:
     """final_energy_reliable flags ISIF=3 ionic relaxation as unreliable."""
     d = MRFVaspDir(str(converged_relax_vasp_dir))
     assert d.final_energy_reliable == "unreliable"
 
 
-def test_final_energy_reliable_unconverged(converged_vasp_dir) -> None:
+def test_final_energy_reliable_unconverged(converged_vasp_dir: Path) -> None:
     """final_energy_reliable returns 'unconverged' when not converged."""
     (converged_vasp_dir / "UNCONVERGED").write_text("")
     d = MRFVaspDir(str(converged_vasp_dir))
     assert d.final_energy_reliable == "unconverged"
 
 
-def test_total_magnetization(converged_vasp_dir) -> None:
+def test_total_magnetization(converged_vasp_dir: Path) -> None:
     """total_magnetization reads the last OSZICAR step's mag."""
     d = MRFVaspDir(str(converged_vasp_dir))
     assert isinstance(d.total_magnetization, float)
@@ -630,7 +633,7 @@ def test_total_magnetization_none_without_oszicar(tmp_path: Path) -> None:
 # --- convergence decomposition -------------------------------------
 
 
-def test_converged_electronic_outcar_fallback(converged_vasp_dir) -> None:
+def test_converged_electronic_outcar_fallback(converged_vasp_dir: Path) -> None:
     """converged_electronic reads OUTCAR when vasprun.xml is absent."""
     (converged_vasp_dir / "vasprun.xml").unlink()
     d = MRFVaspDir(str(converged_vasp_dir))
@@ -774,7 +777,7 @@ def graphite_li_dir(tmp_path: Path) -> Path:
 
 
 def test_check_framework_symmetry_flags_distorted_graphite(
-        graphite_li_dir) -> None:
+        graphite_li_dir: Path) -> None:
     """A framework distortion that lowers the space group warns."""
     d = MRFVaspDir(str(graphite_li_dir))
     with pytest.warns(VaspWarning, match="Framework symmetry changed"):
@@ -923,7 +926,9 @@ def test_output_mtime_neb_max(tmp_path: Path) -> None:
 
 
 @pytest.fixture
-def neb_with_converged_image(converged_vasp_dir, tmp_path_factory) -> Path:
+def neb_with_converged_image(
+        converged_vasp_dir: Path,
+        tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A NEB tree with fixed endpoints and one converged interior image."""
     root = tmp_path_factory.mktemp("neb")
     (root / "INCAR").write_text("IMAGES = 1\n")
@@ -933,14 +938,14 @@ def neb_with_converged_image(converged_vasp_dir, tmp_path_factory) -> Path:
     return root
 
 
-def test_converged_neb_all_images_converged(neb_with_converged_image) -> None:
+def test_converged_neb_all_images_converged(neb_with_converged_image: Path) -> None:
     """converged is True when all interior NEB images are converged."""
     d = MRFVaspDir(str(neb_with_converged_image))
     assert d.nebp is True
     assert d.converged is True
 
 
-def test_converged_neb_unconverged_image(neb_with_converged_image) -> None:
+def test_converged_neb_unconverged_image(neb_with_converged_image: Path) -> None:
     """converged is False when any interior NEB image is not converged."""
     root = neb_with_converged_image
     (root / "01" / "UNCONVERGED").write_text("")
@@ -1060,7 +1065,7 @@ def test_mtime_considers_prev_dirs(tmp_path: Path) -> None:
 
 
 def test_lmdb_cache_version_mismatch_discarded(
-        converged_vasp_dir, isolated_lmdb_cache) -> None:
+        converged_vasp_dir: Path, isolated_lmdb_cache: None) -> None:
     """A cache entry from an older schema version is discarded on load."""
     first = MRFVaspDir(str(converged_vasp_dir))
     assert first["INCAR"] is not None
@@ -1075,7 +1080,7 @@ def test_lmdb_cache_version_mismatch_discarded(
     assert second["INCAR"] is not None  # re-parsed, not misread
 
 
-def test_flush_cache_restores_on_failure(isolated_lmdb_cache) -> None:
+def test_flush_cache_restores_on_failure(isolated_lmdb_cache: None) -> None:
     """flush_cache restores pending writes when the LMDB write fails."""
     MRFVaspDir._add_pending_write('key1', {'a': 1})
 
@@ -1087,7 +1092,7 @@ def test_flush_cache_restores_on_failure(isolated_lmdb_cache) -> None:
         assert MRFVaspDir._pending_writes['key1'] == {'a': 1}
 
 
-def test_lmdb_evict_on_map_full(isolated_lmdb_cache, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_lmdb_evict_on_map_full(isolated_lmdb_cache: None, monkeypatch: pytest.MonkeyPatch) -> None:
     """A shrunken map overflows and evicts the oldest entries.
 
     ``MAP_SIZE`` is shrunk far below its default so a handful of small

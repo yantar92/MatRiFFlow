@@ -36,7 +36,7 @@ pytestmark = pytest.mark.heavy
 
 
 @pytest.fixture(autouse=True)
-def _no_toml(monkeypatch: pytest.MonkeyPatch):
+def _no_toml(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the constructor from reading a real INCAR.toml in cwd."""
     monkeypatch.setattr(mace_mod, "read_incar_toml", lambda: {})
 

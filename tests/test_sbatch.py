@@ -227,13 +227,17 @@ def test_missing_config_message_includes_guidance(monkeypatch: pytest.MonkeyPatc
 # --- resolve_server ---------------------------------------------------------
 
 
-def test_resolve_server_matching(monkeypatch: pytest.MonkeyPatch, fake_config) -> None:
+def test_resolve_server_matching(
+        monkeypatch: pytest.MonkeyPatch,
+        fake_config: dict[str, dict[str, object]]) -> None:
     """A matching host returns the server name."""
     monkeypatch.setenv("CLUSTER_NAME", "testhost")
     assert resolve_server(fake_config) == "testserver"
 
 
-def test_resolve_server_unmatched_host(monkeypatch: pytest.MonkeyPatch, fake_config) -> None:
+def test_resolve_server_unmatched_host(
+        monkeypatch: pytest.MonkeyPatch,
+        fake_config: dict[str, dict[str, object]]) -> None:
     """A host absent from the names table returns None."""
     monkeypatch.setenv("CLUSTER_NAME", "unknownhost")
     assert resolve_server(fake_config) is None
@@ -330,7 +334,9 @@ def test_get_default_job_name_reads_system_from_incar(
 # --- get_sbatch_args --------------------------------------------------------
 
 
-def test_get_sbatch_args_precedence(monkeypatch: pytest.MonkeyPatch, fake_config) -> None:
+def test_get_sbatch_args_precedence(
+        monkeypatch: pytest.MonkeyPatch,
+        fake_config: dict[str, dict[str, object]]) -> None:
     """Later sources override earlier ones in the merge chain."""
     monkeypatch.setattr(sbatch_mod, "get_default_job_name", lambda: {"job-name": "myname"})
     script_args = _args(nodes=3, time="02:00:00")
@@ -346,7 +352,9 @@ def test_get_sbatch_args_precedence(monkeypatch: pytest.MonkeyPatch, fake_config
     }
 
 
-def test_get_sbatch_args_no_adapter_defaults(monkeypatch: pytest.MonkeyPatch, fake_config) -> None:
+def test_get_sbatch_args_no_adapter_defaults(
+        monkeypatch: pytest.MonkeyPatch,
+        fake_config: dict[str, dict[str, object]]) -> None:
     """Without an adapter name, only server defaults and queue apply."""
     monkeypatch.setattr(sbatch_mod, "get_default_job_name", lambda: {"job-name": "myname"})
     result = get_sbatch_args(
@@ -365,7 +373,7 @@ def test_get_sbatch_args_no_adapter_defaults(monkeypatch: pytest.MonkeyPatch, fa
 
 def test_current_server_uses_cluster_name_override(
         monkeypatch: pytest.MonkeyPatch,
-        fake_config) -> None:
+        fake_config: dict[str, dict[str, object]]) -> None:
     """CLUSTER_NAME maps through the cluster names table to a server."""
     monkeypatch.setenv("CLUSTER_NAME", "testhost")
     assert current_server(fake_config) == "testserver"
@@ -373,13 +381,15 @@ def test_current_server_uses_cluster_name_override(
 
 def test_current_server_unknown_host_returns_uname(
         monkeypatch: pytest.MonkeyPatch,
-        fake_config) -> None:
+        fake_config: dict[str, dict[str, object]]) -> None:
     """A host absent from the names table is returned unchanged."""
     monkeypatch.setenv("CLUSTER_NAME", "unknownhost")
     assert current_server(fake_config) == "unknownhost"
 
 
-def test_current_server_uname_fallback(monkeypatch: pytest.MonkeyPatch, fake_config) -> None:
+def test_current_server_uname_fallback(
+        monkeypatch: pytest.MonkeyPatch,
+        fake_config: dict[str, dict[str, object]]) -> None:
     """Without CLUSTER_NAME, uname -n is consulted and matched."""
     monkeypatch.delenv("CLUSTER_NAME", raising=False)
     monkeypatch.setattr(

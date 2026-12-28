@@ -263,7 +263,7 @@ def test_diff_incar_missing_incar_warns(tmp_path: Path, capsys: pytest.CaptureFi
 ## _read_structures: vasprun paths
 
 
-def test_read_structures_all_vasprun(converged_vasp_dir, tmp_path: Path) -> None:
+def test_read_structures_all_vasprun(converged_vasp_dir: Path, tmp_path: Path) -> None:
     """All-vasprun dirs read final structures with source_dir and energy."""
     a = tmp_path / "a"
     b = tmp_path / "b"

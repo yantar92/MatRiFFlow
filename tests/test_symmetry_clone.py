@@ -64,7 +64,7 @@ def test_constructors_reject_invalid_operations(
 
 # --- SymmetryFillTransformation --------------------------------------------
 
-def test_fill_constructor_from_structure(host) -> None:
+def test_fill_constructor_from_structure(host: Structure) -> None:
     """A Structure input derives operations via SpacegroupAnalyzer."""
     fill = SymmetryFillTransformation(host, ["Na"])
     assert len(fill.sym_operations) == 48
@@ -160,7 +160,7 @@ def test_clone_constructor_rejects_invalid() -> None:
         SymmetryCloneTransformation("not a structure or op list")
 
 
-def test_clone_enumerates_distinct_positions(host, interstitial) -> None:
+def test_clone_enumerates_distinct_positions(host: Structure, interstitial: Structure) -> None:
     """48 cubic ops map the general-position interstitial to 48 sites."""
     trans = SymmetryCloneTransformation(host, tol=0.01)
     clones = trans.get_all_clones(interstitial, progress_bar=False)
@@ -172,7 +172,7 @@ def test_clone_enumerates_distinct_positions(host, interstitial) -> None:
     assert len(interstitial_coords) == 48
 
 
-def test_clone_sorted_by_distance(host, interstitial) -> None:
+def test_clone_sorted_by_distance(host: Structure, interstitial: Structure) -> None:
     """Clones are sorted so the identity op (distance 0) comes first."""
     trans = SymmetryCloneTransformation(host, tol=0.01)
     clones = trans.get_all_clones(interstitial, progress_bar=False)
@@ -216,7 +216,7 @@ class _TruncateToTwo:
         return clones[:2]
 
 
-def test_clone_filter_gates_candidates(host, interstitial) -> None:
+def test_clone_filter_gates_candidates(host: Structure, interstitial: Structure) -> None:
     """filter() rejecting candidates caps the number of clones."""
     trans = SymmetryCloneTransformation(
         host, filter_cls=_AcceptFirstThree(), tol=0.01)
@@ -224,7 +224,7 @@ def test_clone_filter_gates_candidates(host, interstitial) -> None:
     assert len(clones) == 3
 
 
-def test_clone_final_filter_truncates(host, interstitial) -> None:
+def test_clone_final_filter_truncates(host: Structure, interstitial: Structure) -> None:
     """final_filter() is applied after all candidates are collected."""
     filt = _TruncateToTwo()
     trans = SymmetryCloneTransformation(host, filter_cls=filt, tol=0.01)
@@ -233,14 +233,14 @@ def test_clone_final_filter_truncates(host, interstitial) -> None:
     assert filt.filter_calls == 48
 
 
-def test_clone_apply_returns_first_clone(host, interstitial) -> None:
+def test_clone_apply_returns_first_clone(host: Structure, interstitial: Structure) -> None:
     """Single-mode apply returns the first (identity) clone."""
     trans = SymmetryCloneTransformation(host, tol=0.01)
     single = trans.apply_transformation(interstitial)
     assert single.properties["symop"] == IDENTITY
 
 
-def test_clone_apply_ranked_list(host, interstitial) -> None:
+def test_clone_apply_ranked_list(host: Structure, interstitial: Structure) -> None:
     """return_ranked_list produces a list of structure dicts."""
     trans = SymmetryCloneTransformation(host, tol=0.01)
     ranked = trans.apply_transformation(interstitial, return_ranked_list=3)
@@ -249,7 +249,7 @@ def test_clone_apply_ranked_list(host, interstitial) -> None:
     assert all(set(item) == {"structure"} for item in ranked)
 
 
-def test_clone_is_one_to_many(host) -> None:
+def test_clone_is_one_to_many(host: Structure) -> None:
     assert SymmetryCloneTransformation(host).is_one_to_many is True
 
 

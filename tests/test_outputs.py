@@ -375,7 +375,7 @@ def test_check_energy_increase_skips_insufficient_or_invalid_data(ionic_steps) -
 
 
 @pytest.mark.integration
-def test_outcar_final_forces(converged_relax_vasp_dir) -> None:
+def test_outcar_final_forces(converged_relax_vasp_dir: Path) -> None:
     """A real OUTCAR yields one force vector per atom."""
     forces = Outcar(str(converged_relax_vasp_dir / "OUTCAR")).final_forces
     assert forces is not None
@@ -383,7 +383,7 @@ def test_outcar_final_forces(converged_relax_vasp_dir) -> None:
 
 
 @pytest.mark.integration
-def test_outcar_timing_stats(converged_relax_vasp_dir) -> None:
+def test_outcar_timing_stats(converged_relax_vasp_dir: Path) -> None:
     """A real OUTCAR yields non-empty SCF and ionic timing series."""
     stats = Outcar(str(converged_relax_vasp_dir / "OUTCAR")).timing_stats
     assert stats.scf.n > 0
@@ -391,7 +391,7 @@ def test_outcar_timing_stats(converged_relax_vasp_dir) -> None:
 
 
 @pytest.mark.integration
-def test_read_outcar_timing_stats_real(converged_relax_vasp_dir) -> None:
+def test_read_outcar_timing_stats_real(converged_relax_vasp_dir: Path) -> None:
     """read_outcar_timing_stats parses a real OUTCAR."""
     stats = read_outcar_timing_stats(
         str(converged_relax_vasp_dir / "OUTCAR"))
@@ -399,7 +399,7 @@ def test_read_outcar_timing_stats_real(converged_relax_vasp_dir) -> None:
 
 
 @pytest.mark.integration
-def test_vasprun_converged(converged_relax_vasp_dir) -> None:
+def test_vasprun_converged(converged_relax_vasp_dir: Path) -> None:
     """A real, converged vasprun reports electronic+ionic convergence."""
     run = Vasprun(str(converged_relax_vasp_dir / "vasprun.xml"))
     assert run.converged_electronic is True
@@ -410,7 +410,7 @@ def test_vasprun_converged(converged_relax_vasp_dir) -> None:
 
 
 @pytest.mark.integration
-def test_vasprun_energy_accuracy_warning(converged_relax_vasp_dir) -> None:
+def test_vasprun_energy_accuracy_warning(converged_relax_vasp_dir: Path) -> None:
     """ISIF=3 relaxation records the energy-accuracy warning."""
     run = Vasprun(str(converged_relax_vasp_dir / "vasprun.xml"))
     with warnings.catch_warnings():

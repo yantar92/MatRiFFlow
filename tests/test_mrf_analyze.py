@@ -34,7 +34,7 @@ from matrifflow.pymatgen.io.vasp.inputs import Incar
 
 
 @pytest.fixture(autouse=True)
-def _redirect_progress():
+def _redirect_progress() -> None:
     """Keep alive_progress output off stdout so format assertions hold."""
     configure_progress_output()
 
@@ -178,7 +178,7 @@ def test_read_field_missing_structure_is_n_a() -> None:
     assert read_field('space_group', _VaspdirStub()) == 'N/A'
 
 
-def test_read_field_framework_space_group(carbon_lithium) -> None:
+def test_read_field_framework_space_group(carbon_lithium: Structure) -> None:
     """Framework space group ignores the intercalated species."""
     structure = carbon_lithium
     framework = Structure(
@@ -312,7 +312,7 @@ def test_add_args_parses_full() -> None:
 ## _read_field_1 -- remaining fields
 
 
-def test_read_field_e_per_atom(carbon_lithium) -> None:
+def test_read_field_e_per_atom(carbon_lithium: Structure) -> None:
     """Energy per atom divides by the final structure atom count."""
     structure = carbon_lithium  # 3 atoms
     vd = _VaspdirStub(
@@ -323,7 +323,7 @@ def test_read_field_e_per_atom(carbon_lithium) -> None:
     assert _read_field_1('e_per_atom', vd) == f"{-12.3 / 3:.5f}"
 
 
-def test_read_field_e_per_atom_unreliable_shows_marker(carbon_lithium) -> None:
+def test_read_field_e_per_atom_unreliable_shows_marker(carbon_lithium: Structure) -> None:
     """An unreliable per-atom energy keeps the raw value plus marker."""
     structure = carbon_lithium  # 3 atoms
     vd = _VaspdirStub(

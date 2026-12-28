@@ -47,8 +47,8 @@ import gzip
 import os
 import shutil
 import stat
+from dataclasses import dataclass
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import Mock, create_autospec
 
 import pytest
@@ -77,16 +77,6 @@ def carbon_lithium() -> Structure:
         lattice=Lattice.cubic(4.0),
         species=['C', 'C', 'Li'],
         coords=[[0.0, 0.0, 0.0], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]])
-
-
-@pytest.fixture
-def scale_lattice():
-    """Return a factory for stretching one axis without modifying the source."""
-    def scale(structure: Structure, factor: float, axis: int = 0) -> Structure:
-        matrix = structure.lattice.matrix.copy()
-        matrix[axis, axis] *= factor
-        return Structure(Lattice(matrix), structure.species, structure.frac_coords)
-    return scale
 
 
 def _materialize_fixture(tmp_path: Path, name: str) -> Path:
@@ -154,7 +144,7 @@ def vasp_input_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
-def fake_config() -> dict:
+def fake_config() -> dict[str, dict[str, object]]:
     """Synthetic server config used across sbatch/pipeline/adapter tests."""
     return {
         "cluster": {"names": {"testserver": ["testhost"]}},

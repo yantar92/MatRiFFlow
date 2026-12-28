@@ -47,19 +47,19 @@ from matrifflow.pymatgen.core.structure import (
 # --- framework helpers ------------------------------------------------------
 
 
-def test_get_framework_elements_most_common(carbon_lithium) -> None:
+def test_get_framework_elements_most_common(carbon_lithium: Structure) -> None:
     """The framework element is the most common species."""
     assert get_framework_elements(carbon_lithium) == ['C']
 
 
-def test_filter_framework_removes_mobile_species(carbon_lithium) -> None:
+def test_filter_framework_removes_mobile_species(carbon_lithium: Structure) -> None:
     """Filtering keeps only the framework elements."""
     framework = filter_framework(carbon_lithium, ['C'])
     assert len(framework.species) == 2
     assert set(str(s.specie) for s in framework) == {'C'}
 
 
-def test_get_framework_space_group_ignores_mobile_species(carbon_lithium) -> None:
+def test_get_framework_space_group_ignores_mobile_species(carbon_lithium: Structure) -> None:
     """The framework space group excludes the intercalated species.
 
     The C2 framework is body-centred cubic (Im-3m); the Li intercalant
@@ -68,7 +68,7 @@ def test_get_framework_space_group_ignores_mobile_species(carbon_lithium) -> Non
     assert get_framework_space_group(carbon_lithium) == 'Im-3m'
 
 
-def test_get_framework_space_group_explicit_elements(carbon_lithium) -> None:
+def test_get_framework_space_group_explicit_elements(carbon_lithium: Structure) -> None:
     """An explicit element list overrides the most-common-element default."""
     assert get_framework_space_group(
         carbon_lithium, framework_elements=['Li']) == 'Pm-3m'
@@ -82,9 +82,9 @@ def test_framework_symprec_shared_default() -> None:
 # --- structure_strain -------------------------------------------------------
 
 
-def test_structure_strain_uniaxial(cscl: Structure, scale_lattice) -> None:
+def test_structure_strain_uniaxial(cscl: Structure) -> None:
     """A uniaxial stretch produces a symmetric diagonal strain tensor."""
-    deformed = scale_lattice(cscl, 1.02)
+    deformed = cscl.apply_strain([0.02, 0, 0], inplace=False)
     strain = structure_strain(cscl, deformed)
     assert strain.shape == (3, 3)
     assert np.allclose(strain, strain.T)
@@ -98,7 +98,7 @@ def test_structure_strain_identical_is_zero(cscl: Structure) -> None:
 
 
 @pytest.fixture
-def unmatched_displacement(cscl, monkeypatch: pytest.MonkeyPatch) -> Structure:
+def unmatched_displacement(cscl: Structure, monkeypatch: pytest.MonkeyPatch) -> Structure:
     """A displaced CsCl copy with structure matching forbidden."""
     reject_matching = create_autospec(
         get_matched_structure,
@@ -166,7 +166,7 @@ def test_structure_distance_handles_shuffled_order(cscl: Structure) -> None:
 
 
 def test_structure_distance_match_first_false_skips_matching(
-        cscl: Structure, unmatched_displacement) -> None:
+        cscl: Structure, unmatched_displacement: Structure) -> None:
     """match_first=False computes the distance without calling the matcher."""
     moved = unmatched_displacement
     assert np.isclose(
@@ -197,7 +197,7 @@ def test_structure_diff_zeroes_small_displacements(cscl: Structure) -> None:
 
 
 def test_structure_diff_match_first_false_skips_matching(
-        cscl: Structure, unmatched_displacement) -> None:
+        cscl: Structure, unmatched_displacement: Structure) -> None:
     """match_first=False computes vectors without calling the matcher."""
     moved = unmatched_displacement
     vectors = structure_diff(cscl, moved, match_first=False)
@@ -573,7 +573,7 @@ def test_structure_interpolate2_center_falsy_skips() -> None:
 
 
 def test_structure_interpolate2_match_first_false_skips_matching(
-        cscl: Structure, unmatched_displacement) -> None:
+        cscl: Structure, unmatched_displacement: Structure) -> None:
     """match_first=False interpolates without calling the matcher."""
     moved = unmatched_displacement
     images = structure_interpolate2(

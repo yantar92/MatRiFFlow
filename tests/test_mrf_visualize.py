@@ -932,7 +932,7 @@ def test_neb_exports_converged_trajectory(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
         capsys: pytest.CaptureFixture[str],
-        cscl) -> None:
+        cscl: Structure) -> None:
     """Converged NEB runs get a CIF; the other runs are skipped."""
     # Create the directories os.walk will visit.
     for name in ("good", "unconverged", "not_neb"):
@@ -980,7 +980,7 @@ def test_neb_exports_converged_trajectory(
 
 
 def test_selective_dynamics_writes_cif_for_constrained_sites(
-        cscl, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        cscl: Structure, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """A POSCAR with fixed sites produces selective_dynamics.cif."""
     Poscar(
         cscl,
@@ -999,7 +999,7 @@ def test_selective_dynamics_writes_cif_for_constrained_sites(
 
 
 def test_selective_dynamics_skips_unconstrained_and_missing_poscar(
-        cscl, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        cscl: Structure, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """No constraint or no POSCAR means no CIF and no output line."""
     (tmp_path / "plain").mkdir()
     Poscar(cscl).write_file(tmp_path / "plain" / "POSCAR")
