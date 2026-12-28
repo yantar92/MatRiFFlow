@@ -26,12 +26,19 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from matrifflow.gorun.gorun import main as gorun_main
 
-pytestmark = pytest.mark.integration
+if TYPE_CHECKING:
+    from conftest import FakeCluster
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.usefixtures('fake_cluster'),
+]
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SCRIPTS = Path(__file__).parent.parent / "scripts"
@@ -74,7 +81,9 @@ def _use_test_python(monkeypatch: pytest.MonkeyPatch) -> None:
 # --- VASP -------------------------------------------------------------------
 
 
-def test_vasp_mark_pipeline(fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_vasp_mark_pipeline(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """README "Job Preparation Pipeline" + --mark end to end."""
     monkeypatch.chdir(tmp_path)
     _copy_vasp_inputs(tmp_path)
@@ -95,7 +104,7 @@ def test_vasp_mark_pipeline(fake_cluster, tmp_path: Path, monkeypatch: pytest.Mo
 
 
 def test_vasp_local_runs_fake_binary(
-        fake_cluster,
+        fake_cluster: FakeCluster,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch) -> None:
     """README --local: the fake vasp_ncl binary actually runs."""
@@ -112,7 +121,7 @@ def test_vasp_local_runs_fake_binary(
 
 
 def test_vasp_local_no_config_runs_fake_binary(
-    fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    fake_cluster: FakeCluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """--local without a config file runs VASP (no cluster config needed)."""
     monkeypatch.chdir(tmp_path)
@@ -126,7 +135,7 @@ def test_vasp_local_no_config_runs_fake_binary(
 
 
 def test_vasp_local_failure_propagates_status(
-    fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    fake_cluster: FakeCluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A local VASP crash returns a non-zero exit code from gorun."""
     monkeypatch.chdir(tmp_path)
@@ -147,7 +156,7 @@ def test_vasp_local_failure_propagates_status(
 
 
 def test_vasp_local_usr1_signal_cleans_running(
-    fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    fake_cluster: FakeCluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A USR1 signal mid-run removes RUNNING before the job dies."""
     monkeypatch.chdir(tmp_path)
@@ -194,8 +203,9 @@ def test_vasp_local_usr1_signal_cleans_running(
 
 @pytest.mark.parametrize('no_backup', [False, True])
 def test_vasp_incar_py_mark_uses_subclass(
-    fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_backup: bool
-) -> None:
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        no_backup: bool) -> None:
     """INCAR.py wrapper generates a script using MRFASEVasp, not a patch."""
     monkeypatch.chdir(tmp_path)
     _copy_vasp_inputs(tmp_path)
@@ -220,8 +230,8 @@ def test_vasp_incar_py_mark_uses_subclass(
 
 
 def test_vasp_incar_py_local_executes_body(
-    fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """INCAR.py wrapper runs the user body and cleans the UNCONVERGED marker."""
     _use_test_python(monkeypatch)
     monkeypatch.chdir(tmp_path)
@@ -245,7 +255,6 @@ def test_vasp_incar_py_local_executes_body(
 
 
 def test_vasp_mark_multiple_dirs(
-        fake_cluster,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch) -> None:
     """--dir runs the full mark pipeline once per directory."""
@@ -268,7 +277,6 @@ def test_vasp_mark_multiple_dirs(
 
 
 def test_vasp_already_converged_exits(
-        fake_cluster,
         converged_vasp_dir: Path,
         monkeypatch: pytest.MonkeyPatch) -> None:
     """README convergence check: a converged directory exits without re-running."""
@@ -280,7 +288,6 @@ def test_vasp_already_converged_exits(
 
 
 def test_vasp_incar_chain_rotation(
-        fake_cluster,
         converged_vasp_dir: Path,
         monkeypatch: pytest.MonkeyPatch) -> None:
     """README "converged + INCAR.*": the first INCAR.N is rotated into INCAR."""
@@ -307,7 +314,6 @@ def test_vasp_incar_chain_rotation(
 
 
 def test_gpu_mark_with_default_include(
-        fake_cluster,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch) -> None:
     """An explicit project setup replaces group setup but keeps scheduler settings."""
@@ -346,7 +352,6 @@ def test_gpu_mark_with_default_include(
 
 
 def test_mace_mark_with_split(
-        fake_cluster,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch) -> None:
     """README mace-finetune example: split data into train/val and mark."""
@@ -378,7 +383,9 @@ def test_mace_mark_with_split(
     assert "val.xyz" in heads
 
 
-def test_mace_bootstrap(fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_mace_bootstrap(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """README: first run in an empty dir bootstraps INCAR.toml and exits 1."""
     monkeypatch.chdir(tmp_path)
 
@@ -389,7 +396,6 @@ def test_mace_bootstrap(fake_cluster, tmp_path: Path, monkeypatch: pytest.Monkey
 
 
 def test_mace_runfile_override(
-        fake_cluster,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch) -> None:
     """README: RUNFILE.sh replaces the canned two-stage workflow."""
@@ -418,7 +424,9 @@ def test_mace_runfile_override(
 # --- gpu --------------------------------------------------------------------
 
 
-def test_gpu_mark(fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_gpu_mark(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """README gorun gpu --mark wraps the RUNFILE in the heredoc."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / "RUNFILE.sh").write_text("#!/bin/sh\ntouch gpu_ran\n")
@@ -433,7 +441,6 @@ def test_gpu_mark(fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 
 
 def test_gpu_local_executes_runfile(
-        fake_cluster,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch) -> None:
     """README gorun gpu --local actually runs the RUNFILE."""
@@ -454,7 +461,7 @@ def test_gpu_local_executes_runfile(
     'flag', ['', '--no-clean', '--no-backup'], ids=['default', 'no_clean', 'no_backup'],
 )
 def test_resubmit_backup_policy(
-        fake_cluster,
+        fake_cluster: FakeCluster,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
         software: str,
@@ -505,7 +512,10 @@ def test_resubmit_backup_policy(
 # --- batch submission -------------------------------------------------------
 
 
-def test_batch_submission(fake_cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_batch_submission(
+        fake_cluster: FakeCluster,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """README "Batch Submission": gorun-all-ready.sh submits marked dirs."""
     for name in ("d1", "d2"):
         d = tmp_path / name

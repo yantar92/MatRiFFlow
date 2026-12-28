@@ -179,8 +179,25 @@ def stub_adapter() -> Mock:
     return adapter
 
 
+@dataclass
+class FakeCluster:
+    """Paths exposed by the fake cluster fixture.
+
+    Attributes:
+        fakebin (Path): Directory containing the cluster command shims.
+        vasp_path (Path): Root of the fake VASP installation.
+        log (Path): Invocation log shared by the shims.
+    """
+
+    fakebin: Path
+    vasp_path: Path
+    log: Path
+
+
 @pytest.fixture
-def fake_cluster(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+def fake_cluster(
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path) -> FakeCluster:
     """Build a fake cluster boundary for end-to-end integration tests.
 
     Creates a ``fakebin/`` directory of executable shims (=sbatch=,
@@ -269,4 +286,4 @@ def fake_cluster(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setenv("VASP_PATH", str(vasp_path))
     monkeypatch.setenv("CLUSTER_NAME", "testhost")
 
-    return SimpleNamespace(fakebin=fakebin, vasp_path=vasp_path, log=log)
+    return FakeCluster(fakebin = fakebin, vasp_path = vasp_path, log = log)
