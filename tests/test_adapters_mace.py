@@ -13,6 +13,7 @@ module is marked =heavy= in pyproject.toml.
 from __future__ import annotations
 
 import json
+from functools import partial
 from pathlib import Path
 from unittest.mock import create_autospec
 
@@ -24,7 +25,7 @@ from ase.constraints import FixAtoms
 from ase.io import write as ase_write
 
 import matrifflow.gorun.adapters.mace as mace_mod
-
+from matrifflow.common import require_type
 from matrifflow.gorun.adapters.mace import (
     MaceMultiheadFinetuneAdapter,
     _format_cli_args,
@@ -34,18 +35,27 @@ from matrifflow.gorun.adapters.mace import (
 
 pytestmark = pytest.mark.heavy
 
+# Model and replay paths for tests that do not exercise path configuration.
+_DEFAULT_MODEL_PATH = "foundation.model"
+_DEFAULT_REPLAY_XYZ = "replay.xyz"
+
+
+def _empty_incar_toml() -> dict[str, object]:
+    """Report that no INCAR.toml settings are available."""
+    return {}
+
 
 @pytest.fixture(autouse=True)
 def _no_toml(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the constructor from reading a real INCAR.toml in cwd."""
-    monkeypatch.setattr(mace_mod, "read_incar_toml", lambda: {})
+    monkeypatch.setattr(mace_mod, "read_incar_toml", _empty_incar_toml)
 
 
-def _make(**kwargs) -> MaceMultiheadFinetuneAdapter:
-    """Build an adapter with required params set so bootstrap is skipped."""
-    params: dict = {"model_path": "foundation.model", "replay_xyz": "replay.xyz"}
-    params.update(kwargs)
-    return MaceMultiheadFinetuneAdapter(**params)
+# Supply the paths that skip bootstrap and leave all other constructor options open.
+_make_adapter = partial(
+    MaceMultiheadFinetuneAdapter,
+    model_path = _DEFAULT_MODEL_PATH,
+    replay_xyz = _DEFAULT_REPLAY_XYZ)
 
 
 # --- _format_cli_args -------------------------------------------------------
@@ -114,11 +124,11 @@ def test_strip_constraints_preserves_calculator() -> None:
     """Constraints are removed; energy is preserved via SinglePointCalculator."""
     atoms = Atoms("H2", positions=[[0, 0, 0], [0, 0, 0.74]], cell=[8, 8, 8], pbc=True)
     atoms.calc = EMT()
-    energy_before = atoms.get_potential_energy()
+    energy_before = require_type(atoms.get_potential_energy(), float)
     atoms.set_constraint(FixAtoms([0]))
 
     assert _strip_constraints([atoms]) == 1
-    assert len(atoms.constraints) == 0
+    assert not atoms.constraints
     assert atoms.calc is not None
     assert atoms.get_potential_energy() == pytest.approx(energy_before)
 
@@ -127,7 +137,7 @@ def test_strip_constraints_noop_without_constraints() -> None:
     """Structures without constraints are left alone and not counted."""
     atoms = Atoms("H2", positions=[[0, 0, 0], [0, 0, 0.74]])
     assert _strip_constraints([atoms]) == 0
-    assert len(atoms.constraints) == 0
+    assert not atoms.constraints
 
 
 # --- constructor merge logic -------------------------------------------------
@@ -135,7 +145,7 @@ def test_strip_constraints_noop_without_constraints() -> None:
 
 def test_constructor_cli_kwargs_set_attributes() -> None:
     """CLI kwargs populate the corresponding attributes."""
-    adapter = _make(model_path="m", replay_xyz="r", data_path="d", seed=3)
+    adapter = MaceMultiheadFinetuneAdapter(model_path="m", replay_xyz="r", data_path="d", seed=3)
     assert adapter.model_path == "m"
     assert adapter.replay_xyz == "r"
     assert adapter.data_path == "d"
@@ -175,8 +185,8 @@ def test_constructor_cli_overrides_toml(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_constructor_incar_overrides_section_routing(monkeypatch: pytest.MonkeyPatch) -> None:
     """--incar SECTION.KEY routes explicitly; bare keys auto-route."""
-    adapter = _make(
-        incar_overrides={
+    adapter = _make_adapter(
+        incar_overrides = {
             "run_train": {"lr": "0.01"},
             None: {"batch_size": "12"},
         }
@@ -187,7 +197,7 @@ def test_constructor_incar_overrides_section_routing(monkeypatch: pytest.MonkeyP
 
 def test_constructor_bootstrap_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     """No TOML and no CLI input writes a reference and raises ValueError."""
-    monkeypatch.setattr(mace_mod, "read_incar_toml", lambda: {})
+    monkeypatch.setattr(mace_mod, "read_incar_toml", _empty_incar_toml)
     writes = create_autospec(mace_mod.write_incar_toml_sections, return_value=None)
     monkeypatch.setattr(mace_mod, "write_incar_toml_sections", writes)
     with pytest.raises(ValueError):
@@ -208,7 +218,7 @@ def test_validate_environment_missing_files(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path) -> None:
     """Missing foundation model or replay file raises FileNotFoundError."""
-    adapter = _make()
+    adapter = _make_adapter()
     monkeypatch.chdir(tmp_path)
     with pytest.raises(FileNotFoundError):
         adapter.validate_environment()
@@ -216,10 +226,10 @@ def test_validate_environment_missing_files(
 
 def test_validate_environment_ok(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Existing files pass validation."""
-    adapter = _make()
+    adapter = _make_adapter()
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "foundation.model").touch()
-    (tmp_path / "replay.xyz").touch()
+    (tmp_path / _DEFAULT_MODEL_PATH).touch()
+    (tmp_path / _DEFAULT_REPLAY_XYZ).touch()
     adapter.validate_environment()
 
 
@@ -228,7 +238,7 @@ def test_validate_environment_ok(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 
 def test_is_valid_input(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """True only when at least one data source file exists."""
-    adapter = _make(data_path="data.xyz")
+    adapter = _make_adapter(data_path = 'data.xyz')
     monkeypatch.chdir(tmp_path)
     assert adapter.is_valid_input(tmp_path) is False
     (tmp_path / "data.xyz").touch()
@@ -237,7 +247,7 @@ def test_is_valid_input(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
 
 def test_is_converged(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """True when the output model exists and is non-empty."""
-    adapter = _make(new_model_name="out.model")
+    adapter = _make_adapter(new_model_name = 'out.model')
     monkeypatch.chdir(tmp_path)
     assert adapter.is_converged(tmp_path) is False
     (tmp_path / "out.model").write_text("x")
@@ -246,7 +256,7 @@ def test_is_converged(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
 def test_has_previous_output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """True when a prior-run marker exists."""
-    adapter = _make(new_model_name="out.model")
+    adapter = _make_adapter(new_model_name = 'out.model')
     monkeypatch.chdir(tmp_path)
     assert adapter.has_previous_output(tmp_path) is False
     (tmp_path / "log_tuning").touch()
@@ -258,7 +268,7 @@ def test_has_previous_output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
 
 def test_write_heads_json(tmp_path: Path) -> None:
     """heads.json is written with train/val paths and E0s."""
-    adapter = _make(e0s="my_e0")
+    adapter = _make_adapter(e0s = 'my_e0')
     adapter._write_heads_json(tmp_path)
     data = json.loads((tmp_path / "heads.json").read_text())
     assert data["default"]["train_file"] == str(tmp_path / "train.xyz")
@@ -273,7 +283,7 @@ def test_write_heads_json(tmp_path: Path) -> None:
 def test_generate_run_commands_runfile_sh(tmp_path: Path) -> None:
     """RUNFILE.sh takes precedence and is wrapped."""
     (tmp_path / "RUNFILE.sh").touch()
-    out = _make().generate_run_commands(tmp_path)
+    out = _make_adapter().generate_run_commands(tmp_path)
     assert "RUNFILE.sh" in out
     assert "bash" in out
 
@@ -281,28 +291,29 @@ def test_generate_run_commands_runfile_sh(tmp_path: Path) -> None:
 def test_generate_run_commands_runfile_py(tmp_path: Path) -> None:
     """RUNFILE.py runs via python -u."""
     (tmp_path / "RUNFILE.py").touch()
-    out = _make().generate_run_commands(tmp_path)
+    out = _make_adapter().generate_run_commands(tmp_path)
     assert "RUNFILE.py" in out
     assert "python -u" in out
 
 
 def test_generate_run_commands_two_stages(tmp_path: Path) -> None:
     """Without a RUNFILE, both canned stages are emitted."""
-    out = _make().generate_run_commands(tmp_path)
+    out = _make_adapter().generate_run_commands(tmp_path)
     assert "Stage 1: fine_tuning_select" in out
     assert "Stage 2: run_train" in out
 
 
 def test_generate_run_commands_skip_select(tmp_path: Path) -> None:
     """--no-fine-tuning-select omits the select stage."""
-    out = _make(no_fine_tuning_select=True).generate_run_commands(tmp_path)
+    adapter = _make_adapter(no_fine_tuning_select = True)
+    out = adapter.generate_run_commands(tmp_path)
     assert "Stage 1" not in out
     assert "Stage 2: run_train" in out
 
 
 def test_select_stage_string(tmp_path: Path) -> None:
     """The select stage forwards replay/model/output args."""
-    out = _make()._select_stage(tmp_path)
+    out = _make_adapter()._select_stage(tmp_path)
     assert "mace.cli.fine_tuning_select" in out
     assert "--configs_pt replay.xyz" in out
     assert "--num_samples 30000" in out
@@ -311,7 +322,7 @@ def test_select_stage_string(tmp_path: Path) -> None:
 
 def test_train_stage_default_module_and_toggles(tmp_path: Path) -> None:
     """The default train stage uses mace.cli.run_train with SWA/EMA on."""
-    out = _make()._train_stage(tmp_path)
+    out = _make_adapter()._train_stage(tmp_path)
     assert "mace.cli.run_train" in out
     assert "--swa" in out
     assert "--ema" in out
@@ -319,13 +330,14 @@ def test_train_stage_default_module_and_toggles(tmp_path: Path) -> None:
 
 def test_train_stage_masked_loss_module(tmp_path: Path) -> None:
     """masked_loss switches the training module."""
-    out = _make(masked_loss=True)._train_stage(tmp_path)
+    adapter = _make_adapter(masked_loss = True)
+    out = adapter._train_stage(tmp_path)
     assert "matrifflow.gorun.adapters._mace_train_masked" in out
 
 
 def test_train_stage_swa_ema_off(tmp_path: Path) -> None:
     """When the toggles are off, the SWA/EMA groups are not emitted."""
-    adapter = _make()
+    adapter = _make_adapter()
     adapter._train_args["swa"] = False
     adapter._train_args["ema"] = False
     out = adapter._train_stage(tmp_path)
@@ -338,7 +350,7 @@ def test_train_stage_swa_ema_off(tmp_path: Path) -> None:
 
 def test_prepare_inputs_orchestration(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """prepare_inputs writes back INCAR.toml and regenerates train/heads."""
-    adapter = _make()
+    adapter = _make_adapter()
     writes = create_autospec(mace_mod.write_incar_toml_sections, return_value=None)
     monkeypatch.setattr(mace_mod, "write_incar_toml_sections", writes)
     regenerate = create_autospec(mace_mod.maybe_regenerate, return_value=None)

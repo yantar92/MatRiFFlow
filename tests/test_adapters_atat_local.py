@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -17,10 +18,8 @@ import matrifflow.gorun.adapters.atat_local as atat_local
 from matrifflow.gorun.adapters.atat_local import AtatLocalAdapter
 
 
-def _adapter(**kwargs) -> AtatLocalAdapter:
-    defaults = {"kpoints": "4x4x4"}
-    defaults.update(kwargs)
-    return AtatLocalAdapter(**defaults)
+# Default mesh for local ATAT tests.
+_adapter = partial(AtatLocalAdapter, kpoints = '4x4x4')
 
 
 # --- __init__ ---------------------------------------------------------------
@@ -123,7 +122,7 @@ def test_setup_commands_delegates_to_vasp(monkeypatch: pytest.MonkeyPatch) -> No
     cfg = {"vasp": {"setup": "module load vasp"}}
 
     class _FakeVaspAdapter:
-        def setup_commands(self, server_config: dict) -> str:
+        def setup_commands(self, server_config: dict[str, dict[str, str]]) -> str:
             assert server_config is cfg
             return "module load vasp"
 
@@ -149,7 +148,7 @@ def test_generate_run_commands_defaults(tmp_path: Path) -> None:
 
 def test_generate_run_commands_explicit_options(tmp_path: Path) -> None:
     """Every non-default option is serialized into the heredoc."""
-    script = _adapter(
+    script = AtatLocalAdapter(
         kpoints="2x2x1",
         frac_tol=0.25,
         max_strain=0.05,
@@ -164,7 +163,7 @@ def test_generate_run_commands_explicit_options(tmp_path: Path) -> None:
 
 def test_generate_run_commands_sublattice_cutoff(tmp_path: Path) -> None:
     """A non-None sublattice cutoff is serialized as a float literal."""
-    script = _adapter(sublattice_cutoff=0.02).generate_run_commands(tmp_path)
+    script = AtatLocalAdapter(kpoints="4x4x4", sublattice_cutoff=0.02).generate_run_commands(tmp_path)
     assert "sublattice_cutoff=0.02" in script
 
 

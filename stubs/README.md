@@ -6,6 +6,14 @@ MatRiFFlow's runtime packages. Each `py.typed` file contains `partial` so Pyrigh
 uses the installed library for modules without a local stub. A local `.pyi`
 replaces the corresponding module for type checking, not just individual names.
 
+## alive-progress
+
+In alive-progress 3.3.0, `create_config()` attaches `set_global` and `reset`
+to the function it returns. The root stub describes these methods and the
+`disable` and `file` options used by the tests and CLI. It reuses the installed
+`alive_bar` and `alive_it` definitions. Remove the stub when upstream types
+cover `config_handler.set_global`.
+
 ## pymatgen
 
 The `pymatgen` and `pymatgen-core` distributions share a namespace. With

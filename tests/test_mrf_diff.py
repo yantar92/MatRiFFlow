@@ -130,7 +130,7 @@ def _struct_with_source(source_dir: str) -> _StructureStub:
 def test_copy_structures_to_source_path(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        absolute) -> None:
+        absolute: bool) -> None:
     """Relative and absolute source paths are copied under their basename."""
     monkeypatch.chdir(tmp_path)
     src = tmp_path / "run"
@@ -148,7 +148,7 @@ def test_copy_structures_to_source_path(
 ## _ignored_params_summary
 
 
-def _grouped_incars():
+def _grouped_incars() -> list[list[Incar]]:
     """Build two groups sharing an ignored NELM tag."""
     incars = [
         Incar({"ENCUT": 500, "NELM": 100, "SYSTEM": "dir_a"}),
@@ -183,7 +183,8 @@ def test_ignored_params_summary_empty() -> None:
 ## print_incar_groups
 
 
-def _render_groups(common, groups, max_names=None) -> str:
+def _render_groups(
+        common: Incar, groups: list[list[Incar]], max_names: int | None = None) -> str:
     """Render print_incar_groups to a string via a recording console."""
     console = Console(record=True, width=200)
     print_incar_groups(common, groups, console=console, max_names=max_names)
@@ -276,7 +277,7 @@ def test_read_structures_all_vasprun(converged_vasp_dir: Path, tmp_path: Path) -
 
     assert [s.properties["source_dir"] for s in structures] == [str(a), str(b)]
     assert all("final_energy" in s.properties for s in structures)
-    energies = [s.properties["final_energy"] for s in structures]
+    energies: list[object] = [s.properties["final_energy"] for s in structures]
     assert all(e == energies[0] for e in energies)
 
 
@@ -315,11 +316,16 @@ def test_copy_structures_to_duplicate_basename(tmp_path: Path) -> None:
 
 
 class _FakeStructure:
-    """Stand-in structure carrying only the attributes diff_structures uses."""
+    """Stand-in structure carrying only the attributes diff_structures uses.
 
-    def __init__(self, source_dir: str, key: str, energy=None) -> None:
-        self.properties = {"source_dir": source_dir}
-        self._key = key
+    Attributes:
+        properties (dict[str, str | float]): Source directory and optional final energy.
+        key (str): Group identifier compared by the fake matcher.
+    """
+
+    def __init__(self, source_dir: str, key: str, energy: float | None = None) -> None:
+        self.properties: dict[str, str | float] = {"source_dir": source_dir}
+        self.key = key
         if energy is not None:
             self.properties["final_energy"] = energy
 
@@ -327,14 +333,20 @@ class _FakeStructure:
 class _FakeMatcher:
     """Stub StructureMatcher grouping by a simple key."""
 
-    def __init__(self, **kwargs) -> None:
-        pass
+    def __init__(self, **kwargs: object) -> None:
+        """Accept the matcher options without using them."""
 
-    def fit(self, s1, s2) -> bool:
-        return s1._key == s2._key
+    def fit(self, s1: _FakeStructure, s2: _FakeStructure) -> bool:
+        """Match structures with the same test key."""
+        return s1.key == s2.key
 
 
-def _diff_args(dirs, *, energy_tol=3, copy_to=None) -> argparse.Namespace:
+def _diff_args(
+        dirs: list[str],
+        *,
+        energy_tol: int=3,
+        copy_to: str | None=None) -> argparse.Namespace:
+    """Build the arguments for comparing structures."""
     return argparse.Namespace(
         dirs=dirs,
         poscar=False,
@@ -483,9 +495,10 @@ def test_add_args_registers_subcommands() -> None:
 
 def test_diff_dispatches_and_returns_zero() -> None:
     """diff calls the selected handler and returns 0."""
-    seen = []
+    seen: list[argparse.Namespace] = []
 
-    def fake_func(args):
+    def fake_func(args: argparse.Namespace) -> None:
+        """Record the dispatched arguments."""
         seen.append(args)
 
     args = argparse.Namespace(func_diff=fake_func)

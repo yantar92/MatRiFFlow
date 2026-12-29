@@ -626,14 +626,14 @@ def test_structure_matches_warns_on_duplicate(cscl: Structure) -> None:
 
 @pytest.mark.parametrize("multithread", [False, True])
 def test_structure_matches_finds_duplicate(
-        cscl: Structure, multithread) -> None:
+        cscl: Structure, multithread: bool) -> None:
     """A duplicate is found in both single- and multi-threaded modes."""
     assert structure_matches(
         cscl, [cscl, cscl * (2, 1, 1)], multithread=multithread) is True
 
 
 @pytest.mark.parametrize("multithread", [False, True])
-def test_structure_matches_no_match(cscl: Structure, multithread) -> None:
+def test_structure_matches_no_match(cscl: Structure, multithread: bool) -> None:
     """No match is reported in both single- and multi-threaded modes."""
     other = Structure(Lattice.cubic(5.0), ["Li"], [[0, 0, 0]])
     assert structure_matches(cscl, [other], multithread=multithread) is False
@@ -641,9 +641,10 @@ def test_structure_matches_no_match(cscl: Structure, multithread) -> None:
 
 def test_structure_matches_custom_cmp_fun(cscl: Structure) -> None:
     """A caller-supplied comparator is used instead of StructureMatcher."""
-    calls: list[tuple] = []
+    calls: list[tuple[Structure, Structure]] = []
 
-    def cmp(a, b) -> bool:
+    def cmp(a: Structure, b: Structure) -> bool:
+        """Record the compared structures and report a match."""
         calls.append((a, b))
         return True
 

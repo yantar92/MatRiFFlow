@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+from functools import partial
 from pathlib import Path
 from unittest.mock import create_autospec
 
@@ -21,10 +22,8 @@ import matrifflow.pymatgen.io.vasp.sets as sets_mod
 from matrifflow.gorun.adapters.maps_adapter import MapsAdapter
 
 
-def _adapter(**kwargs) -> MapsAdapter:
-    defaults = {"kpoints": "4x4x4"}
-    defaults.update(kwargs)
-    return MapsAdapter(**defaults)
+# Default mesh for MAPS tests.
+_adapter = partial(MapsAdapter, kpoints = '4x4x4')
 
 
 # --- __init__ ---------------------------------------------------------------
@@ -100,7 +99,7 @@ def test_validate_environment_ok(monkeypatch: pytest.MonkeyPatch) -> None:
         def validate_environment(self) -> None:
             calls.append("validate")
 
-        def setup_commands(self, server_config: dict) -> str:
+        def setup_commands(self, server_config: dict[str, dict[str, str]]) -> str:
             return "module load vasp"
 
     monkeypatch.setattr(maps_mod, "VaspAdapter", _FakeVaspAdapter)
@@ -121,7 +120,7 @@ def test_is_valid_input_bad_prototype(monkeypatch: pytest.MonkeyPatch, tmp_path:
     (tmp_path / "lat.in").touch()
 
     class _BadInputSet:
-        def __init__(self, directory=None) -> None:
+        def __init__(self, directory: str | None = None) -> None:
             raise RuntimeError("boom")
 
     monkeypatch.setattr(sets_mod, "MRFDerivedInputSet", _BadInputSet)
@@ -134,7 +133,7 @@ def test_is_valid_input_ok(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
     (tmp_path / "lat.in").touch()
 
     class _OkInputSet:
-        def __init__(self, directory=None) -> None:
+        def __init__(self, directory: str | None = None) -> None:
             self.directory = directory
 
         def write_input(self, test_dir: Path) -> None:
@@ -196,7 +195,7 @@ def test_setup_commands_delegates_to_vasp(monkeypatch: pytest.MonkeyPatch) -> No
         def validate_environment(self) -> None:
             pass
 
-        def setup_commands(self, server_config: dict) -> str:
+        def setup_commands(self, server_config: dict[str, dict[str, str]]) -> str:
             assert server_config is cfg
             return "module load vasp"
 
@@ -207,15 +206,16 @@ def test_setup_commands_delegates_to_vasp(monkeypatch: pytest.MonkeyPatch) -> No
 # --- generate_run_commands --------------------------------------------------
 
 
-@pytest.mark.parametrize("options", [{}, {"no_clean": True}], ids=["default", "no-clean"])
-def test_generate_run_commands_pollmach_argv(tmp_path: Path, options: dict[str, bool]) -> None:
+@pytest.mark.parametrize("no_clean", [False, True], ids=["default", "no-clean"])
+def test_generate_run_commands_pollmach_argv(tmp_path: Path, no_clean: bool) -> None:
     """Only opt-in runs tell pollmach's ATAT-local child to preserve logs."""
     shell_functions = (
         "maps() { :; }\n"
         "sleep() { :; }\n"
         "pollmach() { printf '%s\\n' \"$GORUN_SKIP_SETUP\" \"$@\"; }\n"
     )
-    script = _adapter(**options).generate_run_commands(tmp_path, {})
+    adapter = _adapter(no_clean = True) if no_clean else _adapter()
+    script = adapter.generate_run_commands(tmp_path, {})
     launch = subprocess.run(
         ["sh", "-c", shell_functions + script],
         cwd=tmp_path, check=True, capture_output=True, text=True,
@@ -224,26 +224,27 @@ def test_generate_run_commands_pollmach_argv(tmp_path: Path, options: dict[str, 
         "1", "gorun", "atat-local", "--local",
         "--kpoints=4x4x4", "--frac-tol=0.5", "--max-strain=0.1",
     ]
-    if options:
+    if no_clean:
         expected.append("--no-clean")
     assert launch.stdout.splitlines() == expected
 
 
 def test_generate_run_commands_maps_args(tmp_path: Path) -> None:
     """Extra maps arguments are appended to the maps command."""
-    script = _adapter(maps_args=["-d", "--verbose"]).generate_run_commands(tmp_path)
+    adapter = _adapter(maps_args = ['-d', '--verbose'])
+    script = adapter.generate_run_commands(tmp_path)
     assert "maps -d --verbose &" in script
 
 
 def test_generate_run_commands_skip_relax(tmp_path: Path) -> None:
     """--skip-relax is forwarded to pollmach only when requested."""
-    script = _adapter(skip_relax=True).generate_run_commands(tmp_path)
+    script = _adapter(skip_relax = True).generate_run_commands(tmp_path)
     assert "--skip-relax" in script
 
 
 def test_generate_run_commands_sublattice_cutoff(tmp_path: Path) -> None:
     """A non-None sublattice cutoff is forwarded to pollmach."""
-    script = _adapter(sublattice_cutoff=0.02).generate_run_commands(tmp_path)
+    script = _adapter(sublattice_cutoff = 0.02).generate_run_commands(tmp_path)
     assert "--sublattice-cutoff=0.02" in script
 
 

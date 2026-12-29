@@ -15,8 +15,11 @@ from __future__ import annotations
 
 import gzip
 import warnings
+from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Never
 from unittest.mock import create_autospec
 
 import pytest
@@ -38,8 +41,8 @@ from matrifflow.pymatgen.io.vasp.sets import (
 from matrifflow.pymatgen.io.vasp.vaspdir import MRFVaspDir
 
 
-def _standard_set(structure, **kwargs) -> MRFStandardVaspInputSet:
-    return MRFStandardVaspInputSet(structure=structure, no_potcar=True, **kwargs)
+# Build standard input sets without requiring a POTCAR.
+_standard_set = partial(MRFStandardVaspInputSet, no_potcar = True)
 
 
 def test_write_input_omits_potcar(cscl: Structure, tmp_path: Path) -> None:
@@ -81,28 +84,28 @@ def test_functional_updates_default_is_empty(cscl: Structure) -> None:
 
 def test_functional_updates_pbe(cscl: Structure) -> None:
     """PBE contributes its GGA tag plus None removal markers."""
-    updates = _standard_set(cscl, functional="pbe").incar_updates
+    updates = _standard_set(cscl, functional = 'pbe').incar_updates
     assert updates["GGA"] == "PE"
     assert updates["IVDW"] is None
 
 
 def test_functional_is_case_insensitive(cscl: Structure) -> None:
     """The functional name is matched case-insensitively."""
-    lower = _standard_set(cscl, functional="pbe").incar_updates
-    upper = _standard_set(cscl, functional="PBE").incar_updates
+    lower = _standard_set(cscl, functional = 'pbe').incar_updates
+    upper = _standard_set(cscl, functional = 'PBE').incar_updates
     assert lower == upper
 
 
 def test_functional_vdw_df(cscl: Structure) -> None:
     """A vdW functional contributes its full parameter block."""
-    updates = _standard_set(cscl, functional="vdw-df").incar_updates
+    updates = _standard_set(cscl, functional = 'vdw-df').incar_updates
     assert updates["LUSE_VDW"] is True
     assert updates["GGA"] == "RE"
 
 
 def test_write_incar_toml_metadata_records_functional(cscl: Structure, tmp_path: Path) -> None:
     """Non-default metadata (the functional) is written to INCAR.toml."""
-    inset = _standard_set(cscl, functional="vdw-df")
+    inset = _standard_set(cscl, functional = 'vdw-df')
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         inset._write_incar_toml_metadata(tmp_path)
@@ -115,7 +118,7 @@ def test_write_incar_toml_metadata_records_functional(cscl: Structure, tmp_path:
 # ---------------------------------------------------------------------------
 
 
-def _structure_with_sd(flags) -> Structure:
+def _structure_with_sd(flags: Sequence[list[bool] | None]) -> Structure:
     """Two-site cubic structure with per-site ``selective_dynamics``.
 
     *flags* is a two-element sequence; each element is the site's
@@ -215,7 +218,8 @@ def test_selective_dynamics_missing_key_visualized_as_x(tmp_path: Path) -> None:
 
 def test_kpoints_no_kpoints_returns_none(cscl: Structure) -> None:
     """no_kpoints=True suppresses KPOINTS generation entirely."""
-    assert _standard_set(cscl, no_kpoints=True).kpoints is None
+    inset = _standard_set(cscl, no_kpoints = True)
+    assert inset.kpoints is None
 
 
 def test_kpoints_density_low_warns(cscl: Structure) -> None:
@@ -226,14 +230,14 @@ def test_kpoints_density_low_warns(cscl: Structure) -> None:
     A target of 1000 yields ~686 k-points/atom for CsCl, unambiguously
     below the 5000 floor.
     """
-    inset = _standard_set(cscl, user_kpoints_settings={"grid_density": 1000})
+    inset = _standard_set(cscl, user_kpoints_settings = {'grid_density': 1000})
     with pytest.warns(BadInputSetWarning, match="lower than 5000"):
         inset.kpoints
 
 
 def test_kpoints_density_high_warns(cscl: Structure) -> None:
     """A mesh above ~15000 k-points/atom warns."""
-    inset = _standard_set(cscl, user_kpoints_settings={"grid_density": 50000})
+    inset = _standard_set(cscl, user_kpoints_settings = {'grid_density': 50000})
     with pytest.warns(BadInputSetWarning, match="higher than 15000"):
         inset.kpoints
 
@@ -246,10 +250,22 @@ def test_kpoints_density_default_no_warning(cscl: Structure) -> None:
         assert inset.kpoints is not None
 
 
-def test_kpoints_density_gamma_only_no_warning(cscl: Structure) -> None:
+def _explicit_mesh_set(
+        structure: Structure,
+        mesh: Kpoints,
+        monkeypatch: pytest.MonkeyPatch) -> MRFStandardVaspInputSet:
+    """Set an explicit mesh for tests of the getter and metadata."""
+    inset = _standard_set(structure)
+    # Pymatgen documents Kpoints as valid but annotates the field as dict.
+    monkeypatch.setattr(inset, 'user_kpoints_settings', mesh)
+    return inset
+
+
+def test_kpoints_density_gamma_only_no_warning(
+        cscl: Structure,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """A 1x1x1 mesh is exempt from the density check."""
-    inset = _standard_set(
-        cscl, user_kpoints_settings=Kpoints.gamma_automatic((1, 1, 1)))
+    inset = _explicit_mesh_set(cscl, Kpoints.gamma_automatic((1, 1, 1)), monkeypatch)
     with warnings.catch_warnings():
         warnings.simplefilter("error", BadInputSetWarning)
         assert inset.kpoints is not None
@@ -262,17 +278,15 @@ def test_kpoints_density_gamma_only_no_warning(cscl: Structure) -> None:
 
 def test_incar_low_encut_warns(cscl: Structure) -> None:
     """An ENCUT below the 500 eV default emits a warning."""
-    inset = MRFStandardVaspInputSet(
-        structure=cscl, no_potcar=True, user_incar_settings={"ENCUT": 300.0})
+    inset = _standard_set(cscl, user_incar_settings = {'ENCUT': 300.0})
     with pytest.warns(BadInputSetWarning, match="ENCUT"):
         inset.incar
 
 
 def test_incar_isif_relaxation_low_encut_warns(cscl: Structure) -> None:
     """Volume/shape relaxation (ISIF) with ENCUT below 550 eV warns."""
-    inset = MRFStandardVaspInputSet(
-        structure=cscl,
-        no_potcar=True,
+    inset = _standard_set(
+        cscl,
         user_incar_settings={"ENCUT": 500.0, "ISIF": 3, "NSW": 10},
     )
     with pytest.warns(BadInputSetWarning, match="volume/shape"):
@@ -281,15 +295,18 @@ def test_incar_isif_relaxation_low_encut_warns(cscl: Structure) -> None:
 
 def test_encut_reference_fallback_without_potcar(cscl: Structure) -> None:
     """Without a POTCAR, the group 500/550 eV references are used."""
-    inset = MRFStandardVaspInputSet(structure=cscl, no_potcar=True)
+    inset = _standard_set(cscl)
     assert inset._encut_reference() == (500.0, 550.0)
 
 
 @pytest.mark.parametrize('error_type', [FileNotFoundError, ValueError, KeyError])
 def test_encut_reference_fallback_when_potcar_lookup_fails(
-        cscl: Structure, monkeypatch: pytest.MonkeyPatch, error_type) -> None:
+        cscl: Structure,
+        monkeypatch: pytest.MonkeyPatch,
+        error_type: type[FileNotFoundError | ValueError | KeyError]) -> None:
     """Unavailable POTCAR data leaves the fallback ENCUT references usable."""
-    def unavailable_potcar(self):
+    def unavailable_potcar(_input_set: MRFVaspInputSet) -> Never:
+        """Simulate a failed POTCAR lookup."""
         raise error_type('POTCAR unavailable')
 
     monkeypatch.setattr(MRFVaspInputSet, 'potcar', property(unavailable_potcar))
@@ -305,10 +322,12 @@ def test_encut_reference_uses_largest_enmax(
     """The hardest potential sets both the base and relaxation references."""
     largest_enmax = 400.0
     smaller_enmax = 300.0
-    monkeypatch.setattr(
-        MRFVaspInputSet, 'potcar',
-        property(lambda self: [SimpleNamespace(enmax=largest_enmax),
-                               SimpleNamespace(enmax=smaller_enmax)]))
+
+    def fake_potcar(_input_set: MRFVaspInputSet) -> list[SimpleNamespace]:
+        """Supply two potentials with different ENMAX values."""
+        return [SimpleNamespace(enmax=largest_enmax), SimpleNamespace(enmax=smaller_enmax)]
+
+    monkeypatch.setattr(MRFVaspInputSet, 'potcar', property(fake_potcar))
     inset = MRFStandardVaspInputSet(structure=cscl)
 
     assert inset._encut_reference() == pytest.approx(
@@ -321,9 +340,8 @@ def test_incar_encut_warning_uses_potcar_threshold(
     """ENCUT is compared against the POTCAR-derived ENMAX reference."""
     fake_potcar = [SimpleNamespace(enmax=262.472)]
     monkeypatch.setattr(MRFVaspInputSet, "potcar", fake_potcar)
-    inset = MRFStandardVaspInputSet(
-        structure=cscl,
-        no_potcar=True,
+    inset = _standard_set(
+        cscl,
         user_incar_settings={"ENCUT": 300.0, "ISIF": 3, "NSW": 10},
     )
     # base reference = 262.472, relax reference = 341.214.  ENCUT=300 is
@@ -341,11 +359,17 @@ def test_incar_encut_warning_uses_potcar_threshold(
      (520.0, 3, None)],
 )
 def test_incar_potcar_encut_warning_boundaries(
-        cscl: Structure, monkeypatch: pytest.MonkeyPatch, encut, isif, warning_text) -> None:
+        cscl: Structure,
+        monkeypatch: pytest.MonkeyPatch,
+        encut: float,
+        isif: int,
+        warning_text: str | None) -> None:
     """POTCAR-based cutoffs warn below, but not at, the applicable reference."""
-    monkeypatch.setattr(
-        MRFVaspInputSet, 'potcar',
-        property(lambda self: [SimpleNamespace(enmax=400.0)]))
+    def fake_potcar(_input_set: MRFVaspInputSet) -> list[SimpleNamespace]:
+        """Supply the potential used to set the reference cutoff."""
+        return [SimpleNamespace(enmax=400.0)]
+
+    monkeypatch.setattr(MRFVaspInputSet, 'potcar', property(fake_potcar))
     inset = MRFStandardVaspInputSet(
         structure=cscl,
         user_incar_settings={'ENCUT': encut, 'ISIF': isif, 'NSW': 10})
@@ -368,9 +392,8 @@ def test_incar_potcar_encut_warning_boundaries(
 
 def test_incar_ncore_and_npar_warns(cscl: Structure) -> None:
     """Setting both NCORE and NPAR is contradictory and warns."""
-    inset = MRFStandardVaspInputSet(
-        structure=cscl,
-        no_potcar=True,
+    inset = _standard_set(
+        cscl,
         user_incar_settings={"NCORE": 4, "NPAR": 4},
     )
     with pytest.warns(BadInputSetWarning, match="NCORE"):
@@ -460,14 +483,14 @@ def test_write_input_wrong_potcar_reraises_file_not_found(
 
 def test_kpoints_grid_density_user_dict(cscl: Structure) -> None:
     """A user-supplied density recipe is reported verbatim."""
-    inset = _standard_set(cscl, user_kpoints_settings={"grid_density": 5000})
+    inset = _standard_set(cscl, user_kpoints_settings = {'grid_density': 5000})
     assert inset._kpoints_grid_density() == 5000
 
 
-def test_kpoints_grid_density_user_kpoints_returns_none(cscl: Structure) -> None:
+def test_kpoints_grid_density_user_kpoints_returns_none(
+        cscl: Structure, monkeypatch: pytest.MonkeyPatch) -> None:
     """An explicit Kpoints object has no single density to report."""
-    inset = _standard_set(
-        cscl, user_kpoints_settings=Kpoints.gamma_automatic((4, 4, 4)))
+    inset = _explicit_mesh_set(cscl, Kpoints.gamma_automatic((4, 4, 4)), monkeypatch)
     assert inset._kpoints_grid_density() is None
 
 
@@ -514,7 +537,7 @@ def test_write_input_no_poscar_removes_poscar(cscl: Structure, tmp_path: Path) -
     """no_poscar=True deletes the POSCAR pymatgen wrote."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        _standard_set(cscl, no_poscar=True).write_input(tmp_path)
+        _standard_set(cscl, no_poscar = True).write_input(tmp_path)
     assert "POSCAR" not in {p.name for p in tmp_path.iterdir()}
 
 
@@ -522,7 +545,7 @@ def test_write_input_no_incar_removes_incar(cscl: Structure, tmp_path: Path) -> 
     """no_incar=True leaves no INCAR file behind."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        _standard_set(cscl, no_incar=True).write_input(tmp_path)
+        _standard_set(cscl, no_incar = True).write_input(tmp_path)
     assert "INCAR" not in {p.name for p in tmp_path.iterdir()}
 
 
@@ -556,9 +579,7 @@ def test_write_input_neb_writes_image_subdirs_and_trajectory(tmp_path: Path) -> 
         species=["Cs", "Cl"],
         coords=[[0.0, 0.0, 0.0], [0.5, 0.5, 0.5]],
     )
-    inset = MRFStandardVaspInputSet(
-        structure=structure, no_potcar=True,
-        user_incar_settings={"IMAGES": 1})
+    inset = _standard_set(structure, user_incar_settings = {'IMAGES': 1})
     inset.images = [_neb_image(shift) for shift in (0.0, 0.05, 0.10)]
 
     with warnings.catch_warnings():
@@ -580,7 +601,7 @@ def test_write_input_neb_image_without_structure_raises(tmp_path: Path) -> None:
         coords=[[0.0, 0.0, 0.0], [0.5, 0.5, 0.5]],
     )
     image = MRFVaspInputSet(no_kpoints=True, no_potcar=True, no_incar=True)
-    inset = MRFStandardVaspInputSet(structure=structure, no_potcar=True)
+    inset = _standard_set(structure)
     inset.images = [image]
 
     with pytest.raises(ValueError, match="Cannot build NEB trajectory"):
@@ -594,7 +615,7 @@ def test_write_input_neb_image_without_structure_raises(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _write_poscar(dirpath, a=4.1) -> Structure:
+def _write_poscar(dirpath: Path, a: float = 4.1) -> Structure:
     """Write a two-site CsCl POSCAR and return its structure."""
     dirpath.mkdir(parents=True, exist_ok=True)
     structure = Structure(
@@ -606,7 +627,7 @@ def _write_poscar(dirpath, a=4.1) -> Structure:
     return structure
 
 
-def _write_neb_parent(dirpath, *, with_kpoints: bool = True):
+def _write_neb_parent(dirpath: Path, *, with_kpoints: bool = True) -> Path:
     """Create a NEB parent dir (INCAR with IMAGES) and return its path.
 
     The ``IMAGES`` tag makes ``MRFVaspDir(parent).nebp`` report True,
@@ -718,7 +739,8 @@ def test_derived_concar_fallback_reads_structure(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize('filename', ['POSCAR.gz', 'CONTCAR.gz'])
-def test_derived_reads_compressed_structure(cscl: Structure, tmp_path: Path, filename) -> None:
+def test_derived_reads_compressed_structure(
+        cscl: Structure, tmp_path: Path, filename: str) -> None:
     """A compressed structure alone is sufficient to derive a new input set."""
     source_path = tmp_path / filename
     Poscar(cscl).write_file(source_path)
@@ -736,7 +758,7 @@ def test_derived_reads_compressed_structure(cscl: Structure, tmp_path: Path, fil
 @pytest.mark.parametrize('poscar_name', ['POSCAR', 'POSCAR.gz'])
 @pytest.mark.parametrize('contcar_name', ['CONTCAR', 'CONTCAR.gz'])
 def test_derived_prefers_contcar_regardless_of_compression(
-        cscl: Structure, tmp_path: Path, poscar_name, contcar_name) -> None:
+        cscl: Structure, tmp_path: Path, poscar_name: str, contcar_name: str) -> None:
     """The relaxed structure wins over the initial one, compressed or not."""
     relaxed_structure = cscl.copy()
     relaxed_structure.translate_sites([0], [0.1, 0, 0], frac_coords=True)
@@ -939,11 +961,12 @@ def test_derived_no_input_raises(tmp_path: Path) -> None:
 def test_neb_incar_forces_ibrion_and_warns(monkeypatch: pytest.MonkeyPatch) -> None:
     """IMAGES=0 warns; IBRION != 1 warns and is forced to 1."""
     neb = object.__new__(MRFNEBVaspInputSet)
-    monkeypatch.setattr(
-        MRFDerivedInputSet,
-        "incar",
-        property(lambda self: Incar({"IMAGES": 0, "IBRION": 2})),
-    )
+
+    def fake_incar(_input_set: MRFDerivedInputSet) -> Incar:
+        """Supply an INCAR with no images and an unsupported IBRION."""
+        return Incar({"IMAGES": 0, "IBRION": 2})
+
+    monkeypatch.setattr(MRFDerivedInputSet, "incar", property(fake_incar))
     with pytest.warns(BadInputSetWarning, match="IMAGES=0"):
         with pytest.warns(UserWarning, match="Forcing IBRION=1"):
             incar = MRFNEBVaspInputSet.incar.fget(neb)
@@ -1044,7 +1067,7 @@ def test_neb_write_input_writes_neb_inputs_txt(
     assert "02: /path/to/end\n" in text
 
 
-def _neb_endpoints():
+def _neb_endpoints() -> tuple[Structure, Structure]:
     """A begin/end pair sharing a lattice, one atom displaced."""
     lattice = Lattice.cubic(10.0)
     beg = Structure(lattice, ["Li", "Na"], [[0, 0, 0], [0.5, 0.5, 0.5]])
@@ -1062,11 +1085,12 @@ def _neb_for_interpolation(monkeypatch: pytest.MonkeyPatch, method: str) -> MRFN
     neb.method = method
     neb.fix_cutoff = None
     neb.frac_tol = 0.5
-    monkeypatch.setattr(
-        MRFDerivedInputSet,
-        'incar',
-        property(lambda self: Incar({'IMAGES': 3, 'IBRION': 1})),
-    )
+
+    def fake_incar(_input_set: MRFDerivedInputSet) -> Incar:
+        """Supply the image count for interpolation."""
+        return Incar({'IMAGES': 3, 'IBRION': 1})
+
+    monkeypatch.setattr(MRFDerivedInputSet, 'incar', property(fake_incar))
     return neb
 
 
@@ -1175,8 +1199,7 @@ def test_write_input_neb_no_incar_skips_image_dirs(tmp_path: Path) -> None:
         species=["Cs", "Cl"],
         coords=[[0.0, 0.0, 0.0], [0.5, 0.5, 0.5]],
     )
-    inset = MRFStandardVaspInputSet(
-        structure=structure, no_potcar=True, no_incar=True)
+    inset = _standard_set(structure, no_incar = True)
     inset.images = [_neb_image(0.0), _neb_image(0.1)]
 
     with pytest.warns(BadInputSetWarning, match="IMAGES"):
@@ -1188,8 +1211,8 @@ def test_write_input_neb_no_incar_skips_image_dirs(tmp_path: Path) -> None:
 
 def test_incar_preserves_user_system_name(cscl: Structure) -> None:
     """A user-supplied SYSTEM tag is not overwritten by the auto name."""
-    inset = MRFStandardVaspInputSet(
-        structure=cscl, no_potcar=True,
+    inset = _standard_set(
+        cscl,
         user_incar_settings={"SYSTEM": "my_system"},
     )
     assert inset.incar["SYSTEM"] == "my_system"
@@ -1206,10 +1229,12 @@ def test_potcar_generation_when_not_suppressed(
         cscl: Structure) -> None:
     """no_potcar=False delegates POTCAR generation to the parent class."""
     fake = object()
-    monkeypatch.setattr(
-        "pymatgen.io.vasp.sets.VaspInputSet.potcar",
-        property(lambda self: fake),
-    )
+
+    def fake_potcar(_input_set: VaspInputSet) -> object:
+        """Return the identity sentinel for the delegated POTCAR."""
+        return fake
+
+    monkeypatch.setattr(VaspInputSet, 'potcar', property(fake_potcar))
     inset = MRFStandardVaspInputSet(structure=cscl)
     assert inset.potcar is fake
 
@@ -1319,17 +1344,19 @@ def test_derived_kpoints_updates_falls_back_when_no_prev_kpoints(
         inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
 
     sentinel = {"grid_density": 4242}
-    monkeypatch.setattr(
-        "pymatgen.io.vasp.sets.VaspInputSet.kpoints_updates",
-        property(lambda self: sentinel),
-    )
+
+    def fake_kpoints_updates(_input_set: VaspInputSet) -> dict[str, int]:
+        """Return the identity sentinel for delegated KPOINTS updates."""
+        return sentinel
+
+    monkeypatch.setattr(VaspInputSet, 'kpoints_updates', property(fake_kpoints_updates))
     assert inset.kpoints_updates is sentinel
 
 
 def test_incar_isif_relaxation_adequate_encut_no_warning(cscl: Structure) -> None:
     """ISIF relaxation with ENCUT >= 550 does not emit the ENCUT warning."""
-    inset = MRFStandardVaspInputSet(
-        structure=cscl, no_potcar=True,
+    inset = _standard_set(
+        cscl,
         user_incar_settings={"ENCUT": 550.0, "ISIF": 3, "NSW": 10},
     )
     with warnings.catch_warnings():
@@ -1394,12 +1421,16 @@ def test_write_incar_toml_metadata_preserves_foreign_settings(
 
 @pytest.mark.parametrize('explicit_mesh', [False, True])
 def test_write_incar_toml_metadata_records_only_density_recipes(
-        cscl: Structure, tmp_path: Path, explicit_mesh) -> None:
+        cscl: Structure,
+        tmp_path: Path,
+        explicit_mesh: bool,
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """Custom density recipes are recorded; explicit meshes have no density."""
     custom_density = 7000
-    kpoints_settings = Kpoints.gamma_automatic((4, 4, 4)) if explicit_mesh \
-        else {'grid_density': custom_density}
-    inset = _standard_set(cscl, user_kpoints_settings=kpoints_settings)
+    if explicit_mesh:
+        inset = _explicit_mesh_set(cscl, Kpoints.gamma_automatic((4, 4, 4)), monkeypatch)
+    else:
+        inset = _standard_set(cscl, user_kpoints_settings = {'grid_density': custom_density})
 
     inset._write_incar_toml_metadata(tmp_path)
 

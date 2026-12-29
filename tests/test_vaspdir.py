@@ -23,6 +23,7 @@ import warnings
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Never
 from unittest.mock import Mock, call, patch
 
 import numpy as np
@@ -239,7 +240,10 @@ def test_final_energy_outcar_fallback_incomplete_vasprun(tmp_path: Path) -> None
 @pytest.mark.parametrize('ionic_steps', [[], [{}], [{'mag': 1.0}, {}]])
 @pytest.mark.parametrize('use_vasprun', [True, False])
 def test_final_energy_skips_oszicar_without_energy(
-        tmp_path: Path, isolated_lmdb_cache: None, ionic_steps, use_vasprun) -> None:
+        tmp_path: Path,
+        isolated_lmdb_cache: None,
+        ionic_steps: list[dict[str, float]],
+        use_vasprun: bool) -> None:
     """An OSZICAR without E0 falls through to XML, then OUTCAR."""
     directory = MRFVaspDir(tmp_path)
     directory.refresh()
@@ -257,7 +261,7 @@ def test_final_energy_skips_oszicar_without_energy(
 
 @pytest.mark.parametrize('energy', [None, 'unavailable', 0])
 def test_final_energy_invalid_outcar_records_warning(
-        tmp_path: Path, isolated_lmdb_cache: None, energy) -> None:
+        tmp_path: Path, isolated_lmdb_cache: None, energy: str | int | None) -> None:
     """A non-float OUTCAR energy becomes NaN with a structured diagnostic."""
     (tmp_path / 'UNCONVERGED').touch()
     directory = MRFVaspDir(tmp_path)
@@ -333,7 +337,7 @@ def test_max_force_outcar_fallback_when_vasprun_forces_missing(tmp_path: Path) -
 
 @pytest.mark.parametrize('ionic_steps', [None, []])
 def test_max_force_outcar_fallback_without_ionic_steps(
-        tmp_path: Path, isolated_lmdb_cache: None, ionic_steps) -> None:
+        tmp_path: Path, isolated_lmdb_cache: None, ionic_steps: list[Never] | None) -> None:
     """Missing or empty XML ionic steps do not hide usable OUTCAR forces."""
     directory = MRFVaspDir(tmp_path)
     directory.refresh()
@@ -362,7 +366,7 @@ def test_max_force_partial_constraints_from_contcar(
 
 @pytest.mark.parametrize('forces', [None, []])
 def test_max_force_unavailable_forces(
-        tmp_path: Path, isolated_lmdb_cache: None, forces) -> None:
+        tmp_path: Path, isolated_lmdb_cache: None, forces: list[list[float]] | None) -> None:
     """Absent or empty OUTCAR forces produce None in either constraint mode."""
     directory = MRFVaspDir(tmp_path)
     directory.refresh()

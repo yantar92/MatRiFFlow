@@ -134,8 +134,7 @@ def configure_progress_output():
     import sys
     import alive_progress
 
-    # alive_progress attaches set_global to the config_handler function.
-    getattr(cast(object, alive_progress.config_handler), 'set_global')(file=sys.stderr)
+    alive_progress.config_handler.set_global(file = sys.stderr)
 
 
 def suppress_spglib_warnings():

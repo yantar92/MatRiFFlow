@@ -10,7 +10,8 @@ pymatgen's parser. Disk fallbacks use small, plain or compressed log files.
 
 import os
 from pathlib import Path
-from unittest.mock import create_autospec
+from typing import Literal, Never
+from unittest.mock import patch
 
 import pytest
 from monty.io import zopen
@@ -35,7 +36,8 @@ def _assert_timing_stats(stats: RunTimingStats) -> None:
 
 
 @pytest.mark.parametrize('cache_kind', ['lines', 'text', 'empty_lines'])
-def test_outcar_cached_data_needs_no_file(tmp_path: Path, cache_kind) -> None:
+def test_outcar_cached_data_needs_no_file(
+        tmp_path: Path, cache_kind: Literal['lines', 'text', 'empty_lines']) -> None:
     """Both cache formats work without disk access; even an empty cache wins."""
     outcar = Outcar.__new__(Outcar)
     outcar.filename = str(tmp_path / 'nonexistent_OUTCAR')
@@ -43,10 +45,10 @@ def test_outcar_cached_data_needs_no_file(tmp_path: Path, cache_kind) -> None:
         outcar._text = ''.join(TIMING_LINES)
         expected_lines = [line.rstrip('\n') for line in TIMING_LINES]
     else:
-        outcar._lines = [] if cache_kind == 'empty_lines' else TIMING_LINES.copy()
+        expected_lines = [] if cache_kind == 'empty_lines' else TIMING_LINES.copy()
+        outcar._lines = expected_lines
         # _lines must take precedence over the older text cache.
         outcar._text = 'stale cached text'
-        expected_lines = outcar._lines
 
     assert outcar._raw_log_lines() == expected_lines
     if cache_kind == 'empty_lines':
@@ -58,7 +60,7 @@ def test_outcar_cached_data_needs_no_file(tmp_path: Path, cache_kind) -> None:
 
 
 @pytest.mark.parametrize('filename', ['OUTCAR', 'OUTCAR.gz'])
-def test_outcar_without_cache_reads_disk(tmp_path: Path, filename) -> None:
+def test_outcar_without_cache_reads_disk(tmp_path: Path, filename: str) -> None:
     """Legacy objects without caches read plain and compressed OUTCAR files."""
     path = tmp_path / filename
     with zopen(path, mode='wt', encoding='utf-8') as stream:
@@ -73,30 +75,28 @@ def test_outcar_without_cache_reads_disk(tmp_path: Path, filename) -> None:
 
 
 @pytest.mark.parametrize('error_type', [IndexError, OSError, ValueError])
-def test_outcar_final_forces_unreadable_table(monkeypatch: pytest.MonkeyPatch, error_type) -> None:
+def test_outcar_final_forces_unreadable_table(error_type: type[Exception]) -> None:
     """Expected table-reading failures leave final forces unknown."""
-    read_table = create_autospec(
-        Outcar.read_table_pattern, side_effect=error_type('unreadable force table'))
-    monkeypatch.setattr(Outcar, 'read_table_pattern', read_table)
     outcar = Outcar.__new__(Outcar)
-
-    assert outcar.final_forces is None
+    with patch.object(
+            Outcar, 'read_table_pattern', autospec=True,
+            side_effect=error_type('unreadable force table')) as read_table:
+        assert outcar.final_forces is None
     read_table.assert_called_once()
     assert read_table.call_args.kwargs['last_one_only'] is True
 
 
 @pytest.mark.parametrize('table', [None, []])
-def test_outcar_final_forces_absent_table(monkeypatch: pytest.MonkeyPatch, table) -> None:
+def test_outcar_final_forces_absent_table(table: list[Never] | None) -> None:
     """No parsed rows means unknown forces, not an empty force array."""
-    read_table = create_autospec(Outcar.read_table_pattern, return_value=table)
-    monkeypatch.setattr(Outcar, 'read_table_pattern', read_table)
-
-    assert Outcar.__new__(Outcar).final_forces is None
+    with patch.object(Outcar, 'read_table_pattern', autospec=True, return_value=table) as read_table:
+        assert Outcar.__new__(Outcar).final_forces is None
     read_table.assert_called_once()
 
 
 @pytest.mark.parametrize('path_kind', ['missing', 'file', 'empty_directory'])
-def test_vasplog_from_dir_without_logs(tmp_path: Path, path_kind) -> None:
+def test_vasplog_from_dir_without_logs(
+        tmp_path: Path, path_kind: Literal['missing', 'file', 'empty_directory']) -> None:
     """Missing paths, regular files and empty directories produce no parsers."""
     path = tmp_path / 'source'
     if path_kind == 'file':
@@ -104,7 +104,7 @@ def test_vasplog_from_dir_without_logs(tmp_path: Path, path_kind) -> None:
     elif path_kind == 'empty_directory':
         path.mkdir()
 
-    expected_files = [] if path_kind == 'empty_directory' else None
+    expected_files: list[Path] | None = [] if path_kind == 'empty_directory' else None
     assert Vasplog.vasp_log_files(path) == expected_files
     assert Vasplog.from_dir(path) == []
 

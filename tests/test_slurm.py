@@ -207,7 +207,9 @@ def test_sbatch_estimate_start_success(monkeypatch: pytest.MonkeyPatch, tmp_path
         raise AssertionError(cmd)
 
     monkeypatch.setattr(slurm_mod.subprocess, "check_output", fake)
-    wait, cpus = sbatch_estimate_start("#!/bin/bash\necho hi\n")
+    estimate = sbatch_estimate_start("#!/bin/bash\necho hi\n")
+    assert estimate is not None
+    wait, cpus = estimate
     assert cpus == 8
     assert wait == timedelta(hours=1)
 
@@ -231,7 +233,9 @@ def test_sbatch_estimate_start_timezone_suffix(
         raise AssertionError(cmd)
 
     monkeypatch.setattr(slurm_mod.subprocess, "check_output", fake)
-    wait, cpus = sbatch_estimate_start("#!/bin/bash\necho hi\n")
+    estimate = sbatch_estimate_start("#!/bin/bash\necho hi\n")
+    assert estimate is not None
+    wait, cpus = estimate
     assert cpus == 8
     assert wait == timedelta(0)
 
@@ -270,7 +274,9 @@ def test_sbatch_estimate_start_inside_node(monkeypatch: pytest.MonkeyPatch, tmp_
         raise AssertionError(cmd)
 
     monkeypatch.setattr(slurm_mod.subprocess, "check_output", fake)
-    wait, cpus = sbatch_estimate_start("x")
+    estimate = sbatch_estimate_start("x")
+    assert estimate is not None
+    wait, cpus = estimate
     assert cpus == 1
     assert wait == timedelta(0)
 

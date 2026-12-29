@@ -167,7 +167,7 @@ def test_clone_enumerates_distinct_positions(host: Structure, interstitial: Stru
 
     assert len(clones) == 48
     interstitial_coords = {
-        tuple(np.round(clone.frac_coords[1], 4)) for clone in clones
+        tuple(np.round(clone[1].frac_coords, 4)) for clone in clones
     }
     assert len(interstitial_coords) == 48
 
@@ -198,21 +198,29 @@ def test_clone_keeps_distinct_ops() -> None:
 class _AcceptFirstThree:
     """Filter that keeps only the first three candidate clones."""
 
-    def filter(self, clone, clones):
+    def filter(self, clone: Structure, clones: list[Structure]) -> bool:
+        """Accept candidates until three clones have been accepted."""
         return len(clones) < 3
 
 
 class _TruncateToTwo:
-    """Filter whose final_filter keeps only the first two clones."""
+    """Filter whose final_filter keeps only the first two clones.
 
-    def __init__(self):
+    Attributes:
+        filter_calls (int): Number of candidate checks before final filtering.
+    """
+
+    def __init__(self) -> None:
+        """Initialize the count of candidate checks."""
         self.filter_calls = 0
 
-    def filter(self, clone, clones):
+    def filter(self, clone: Structure, clones: list[Structure]) -> bool:
+        """Count and accept each candidate."""
         self.filter_calls += 1
         return True
 
-    def final_filter(self, clones):
+    def final_filter(self, clones: list[Structure]) -> list[Structure]:
+        """Keep only the first two clones."""
         return clones[:2]
 
 

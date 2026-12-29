@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+from enum import Enum, auto
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, create_autospec
@@ -26,35 +27,48 @@ from matrifflow.gorun.core.pipeline import (
 )
 
 
-def _args(**overrides) -> argparse.Namespace:
+def _args(
+        *,
+        force: bool = False,
+        local: bool = False,
+        mark: bool = False,
+        max_slurm_jobs: int = 0) -> argparse.Namespace:
     """Build a dispatch args Namespace with all attributes present."""
-    ns = argparse.Namespace(
-        force=False,
-        local=False,
-        mark=False,
-        max_slurm_jobs=0,
+    return argparse.Namespace(
+        force=force,
+        local=local,
+        mark=mark,
+        max_slurm_jobs=max_slurm_jobs,
         keep=None,
         queue=None,
         number_of_nodes=None,
         time_limit=None,
         config=None,
     )
-    for key, value in overrides.items():
-        setattr(ns, key, value)
-    return ns
 
 
-_DEFAULT_CONFIG = object()
+# Server names mapped to their submission settings and adapter sections.
+type _ServerConfig = dict[str, dict[str, object]]
+
+
+class _ConfigDefault(Enum):
+    """Distinguish omitted config from an explicit missing config."""
+
+    USE_DEFAULT = auto()
 
 
 def _setup_pipeline(
         monkeypatch: pytest.MonkeyPatch,
-        config=_DEFAULT_CONFIG,
-        server="testserver",
+        config: _ServerConfig | None | _ConfigDefault=_ConfigDefault.USE_DEFAULT,
+        server: str | None='testserver',
         *,
-        queued: bool = False):
-    """Mock dispatch boundaries; explicit config=None models missing config."""
-    if config is _DEFAULT_CONFIG:
+        queued: bool=False) -> None:
+    """Mock dispatch boundaries.
+
+    Args:
+        config: Omit to use a configured test server. Pass None for a missing file.
+    """
+    if config is _ConfigDefault.USE_DEFAULT:
         config = {
             "testserver": {
                 "shebang": "#!/usr/bin/env bash",
@@ -88,7 +102,6 @@ def _setup_pipeline(
         pipeline_mod, "get_best_script",
         create_autospec(pipeline_mod.get_best_script, return_value="FULL_SCRIPT"),
     )
-    return config
 
 
 # --- _rsync_exclude_args ----------------------------------------------------
@@ -269,7 +282,9 @@ def test_dispatch_run_no_queues(
         stub_adapter: Mock) -> None:
     """A server with no queues configured exits 1."""
     monkeypatch.chdir(tmp_path)
-    config = {"testserver": {"shebang": "#!/usr/bin/env bash", "stub": {}}}
+    config: _ServerConfig = {
+        "testserver": {"shebang": "#!/usr/bin/env bash", "stub": {}}
+    }
     _setup_pipeline(monkeypatch, config=config)
     assert dispatch_run(_args(), stub_adapter) == 1
 
@@ -392,7 +407,7 @@ def test_dispatch_run_local_honors_matching_server_section(
 ) -> None:
     """--local with a resolvable config uses its server section."""
     monkeypatch.chdir(tmp_path)
-    config = {
+    config: _ServerConfig = {
         "testserver": {"shebang": "#!/bin/bash -l", "mpiexec": "srun", "stub": {}}
     }
     _setup_pipeline(monkeypatch, config=config, server="testserver")
@@ -405,7 +420,9 @@ def test_dispatch_run_local_unmatched_server_falls_back(
 ) -> None:
     """--local with an unmatched host falls back to an empty section."""
     monkeypatch.chdir(tmp_path)
-    config = {"some_other_server": {"shebang": "#!/bin/bash -l"}}
+    config: _ServerConfig = {
+        "some_other_server": {"shebang": "#!/bin/bash -l"}
+    }
     _setup_pipeline(monkeypatch, config=config, server=None)
 
     assert dispatch_run(_args(local=True, mark=True), stub_adapter) == 0
@@ -417,7 +434,9 @@ def test_dispatch_run_unknown_server_exits_without_local(
 ) -> None:
     """An unresolvable server exits 1 when --local is not passed."""
     monkeypatch.chdir(tmp_path)
-    config = {"some_other_server": {"shebang": "#!/bin/bash -l"}}
+    config: _ServerConfig = {
+        "some_other_server": {"shebang": "#!/bin/bash -l"}
+    }
     _setup_pipeline(monkeypatch, config=config, server=None)
 
     assert dispatch_run(_args(local=False, mark=True), stub_adapter) == 1

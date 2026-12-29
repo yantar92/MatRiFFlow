@@ -11,8 +11,10 @@ from __future__ import annotations
 import argparse
 import io
 import json
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Literal, Never
 
 import pandas as pd
 import pytest
@@ -77,48 +79,51 @@ class _AnalyzeVaspdir:
     other field degrades to ``N/A`` through :func:`read_field`.
     """
 
-    def __init__(self, path, *, energy=None, incar=None) -> None:
+    def __init__(
+            self,
+            path: Path,
+            *,
+            energy: float | None = None,
+            incar: Incar | None = None) -> None:
         self.path = str(path)
         self._energy = energy
         self._incar = incar
 
-    def __getitem__(self, item):
+    def __getitem__(self, item: str) -> Incar | None:
         if item == 'INCAR':
             return self._incar
         return None
 
     @property
-    def final_energy(self):
+    def final_energy(self) -> float | None:
         return self._energy
 
     @property
-    def final_energy_reliable(self):
+    def final_energy_reliable(self) -> float | None:
         return self._energy
 
 
-def _make_fake_read_vaspdirs(vaspdirs):
-    """Return a fake ``MRFVaspDir.read_vaspdirs`` applying *path_filter*."""
-    def fake_read_vaspdirs(dirs, path_filter=None):
-        result = {}
-        for vd in vaspdirs:
-            if path_filter is None or path_filter(Path(vd.path)):
-                result[vd.path] = vd
-        return result
-    return fake_read_vaspdirs
+# The report formats exercised by the analyze tests.
+_AnalyzeFormat = Literal['table', 'csv', 'json', 'orgtbl']
 
 
-def _make_args(**kwargs):
+def _make_args(
+        *,
+        dir: list[str] | None = None,
+        exclude: str | None = None,
+        fields: list[str] | None = None,
+        format: _AnalyzeFormat = 'table',
+        exclude_fields: list[str] | None = None,
+        nogroup: bool = False) -> SimpleNamespace:
     """Build an argparse-like namespace for :func:`analyze`."""
-    defaults = dict(
-        dir=['.'],
-        exclude=None,
-        fields=None,
-        format='table',
-        exclude_fields=[],
-        nogroup=False,
+    return SimpleNamespace(
+        dir=['.'] if dir is None else dir,
+        exclude=exclude,
+        fields=fields,
+        format=format,
+        exclude_fields=[] if exclude_fields is None else exclude_fields,
+        nogroup=nogroup,
     )
-    defaults.update(kwargs)
-    return SimpleNamespace(**defaults)
 
 
 class _BoomVaspdir:
@@ -128,7 +133,7 @@ class _BoomVaspdir:
         self._exc = exc
 
     @property
-    def final_energy_reliable(self):
+    def final_energy_reliable(self) -> Never:
         raise self._exc
 
 
@@ -163,7 +168,7 @@ def test_require_structure_returns_structure() -> None:
     'exc',
     [FileNotFoundError(), TypeError(), AttributeError()],
 )
-def test_read_field_swallows_data_errors(exc) -> None:
+def test_read_field_swallows_data_errors(exc: Exception) -> None:
     """Data-access failures are reported as N/A, not propagated."""
     assert read_field('energy', _BoomVaspdir(exc)) == 'N/A'
 
@@ -402,7 +407,13 @@ def test_read_field_unknown_field_returns_none() -> None:
     assert _read_field_1('nonexistent', _VaspdirStub()) is None
 
 
-def _lattice_structure(a, b, c, alpha, beta, gamma) -> Structure:
+def _lattice_structure(
+        a: float,
+        b: float,
+        c: float,
+        alpha: float,
+        beta: float,
+        gamma: float) -> Structure:
     """A one-atom structure with explicit lattice parameters."""
     return Structure(
         lattice=Lattice.from_parameters(
@@ -437,10 +448,22 @@ def test_read_field_lattice_parameters() -> None:
 ## analyze
 
 
-def _patch_read_vaspdirs(monkeypatch: pytest.MonkeyPatch, vaspdirs):
+def _patch_read_vaspdirs(
+        monkeypatch: pytest.MonkeyPatch, vaspdirs: Iterable[_AnalyzeVaspdir]) -> None:
+    """Replace the VASP scan with fixture directories that match the path filter."""
+    def fake_read_vaspdirs(
+            dirs: Path | str | list[Path | str],
+            path_filter: Callable[[Path], bool] | None = None) -> dict[str, _AnalyzeVaspdir]:
+        """Return a fresh mapping of the matching fixture directories."""
+        return {
+            vd.path: vd
+            for vd in vaspdirs
+            if path_filter is None or path_filter(Path(vd.path))
+        }
+
     monkeypatch.setattr(
         mrf_analyze, 'MRFVaspDir',
-        SimpleNamespace(read_vaspdirs=_make_fake_read_vaspdirs(vaspdirs)))
+        SimpleNamespace(read_vaspdirs=fake_read_vaspdirs))
 
 
 def test_analyze_groups_by_incar(
@@ -575,7 +598,7 @@ def test_analyze_machine_formats(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
         capsys: pytest.CaptureFixture[str],
-        fmt) -> None:
+        fmt: _AnalyzeFormat) -> None:
     """csv/json/orgtbl each bypass the rich table renderer."""
     monkeypatch.chdir(tmp_path)
     dirs = [_AnalyzeVaspdir(tmp_path / 'a', energy=-1.0)]

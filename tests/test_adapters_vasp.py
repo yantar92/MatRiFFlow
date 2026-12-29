@@ -22,11 +22,6 @@ from matrifflow.gorun.adapters.vasp import (
     _rotate_incar_chain,
 )
 
-
-def _adapter(**kwargs) -> VaspAdapter:
-    return VaspAdapter(**kwargs)
-
-
 # --- validate_environment ---------------------------------------------------
 
 
@@ -34,7 +29,7 @@ def test_validate_environment_missing_vars_raises(monkeypatch: pytest.MonkeyPatc
     """Missing VASP_PATH raises OSError."""
     monkeypatch.delenv("VASP_PATH", raising=False)
     with pytest.raises(OSError):
-        _adapter().validate_environment()
+        VaspAdapter().validate_environment()
 
 
 def test_validate_environment_ok(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -42,7 +37,7 @@ def test_validate_environment_ok(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     (tmp_path / "bin").mkdir()
     (tmp_path / "bin" / "vasp_ncl").touch()
     monkeypatch.setenv("VASP_PATH", str(tmp_path))
-    _adapter().validate_environment()
+    VaspAdapter().validate_environment()
 
 
 def test_validate_environment_missing_binary(
@@ -51,7 +46,7 @@ def test_validate_environment_missing_binary(
     """VASP_PATH set but the selected binary absent raises OSError."""
     monkeypatch.setenv("VASP_PATH", str(tmp_path))
     with pytest.raises(OSError, match="binary not found"):
-        _adapter().validate_environment()
+        VaspAdapter().validate_environment()
 
 
 # --- is_valid_input ---------------------------------------------------------
@@ -59,9 +54,9 @@ def test_validate_environment_missing_binary(
 
 def test_is_valid_input_requires_incar(tmp_path: Path) -> None:
     """is_valid_input is True only when INCAR exists."""
-    assert _adapter().is_valid_input(tmp_path) is False
+    assert VaspAdapter().is_valid_input(tmp_path) is False
     (tmp_path / "INCAR").touch()
-    assert _adapter().is_valid_input(tmp_path) is True
+    assert VaspAdapter().is_valid_input(tmp_path) is True
 
 
 # --- is_converged -----------------------------------------------------------
@@ -81,7 +76,7 @@ def test_is_converged_false_when_not_converged(
         tmp_path: Path) -> None:
     """Not converged according to the cleanVASP helper."""
     _patch_convergence(monkeypatch, converged = False)
-    assert _adapter().is_converged(tmp_path) is False
+    assert VaspAdapter().is_converged(tmp_path) is False
 
 
 def test_is_converged_md_true_without_chain(
@@ -91,7 +86,7 @@ def test_is_converged_md_true_without_chain(
     _patch_convergence(monkeypatch, converged = True)
     monkeypatch.setattr(vasp_mod, "mdp", create_autospec(vasp_mod.mdp, return_value=True))
     (tmp_path / "INCAR.0").touch()
-    assert _adapter().is_converged(tmp_path) is True
+    assert VaspAdapter().is_converged(tmp_path) is True
 
 
 def test_is_converged_false_with_chain(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -99,14 +94,14 @@ def test_is_converged_false_with_chain(monkeypatch: pytest.MonkeyPatch, tmp_path
     _patch_convergence(monkeypatch, converged = True)
     monkeypatch.setattr(vasp_mod, "mdp", create_autospec(vasp_mod.mdp, return_value=False))
     (tmp_path / "INCAR.0").touch()
-    assert _adapter().is_converged(tmp_path) is False
+    assert VaspAdapter().is_converged(tmp_path) is False
 
 
 def test_is_converged_true_without_chain(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Converged, non-MD, and no chains is done."""
     _patch_convergence(monkeypatch, converged = True)
     monkeypatch.setattr(vasp_mod, "mdp", create_autospec(vasp_mod.mdp, return_value=False))
-    assert _adapter().is_converged(tmp_path) is True
+    assert VaspAdapter().is_converged(tmp_path) is True
 
 
 # --- has_previous_output ----------------------------------------------------
@@ -115,13 +110,13 @@ def test_is_converged_true_without_chain(monkeypatch: pytest.MonkeyPatch, tmp_pa
 def test_has_previous_output_incar_py(tmp_path: Path) -> None:
     """An INCAR.py counts as previous output when not suppressed."""
     (tmp_path / "INCAR.py").touch()
-    assert _adapter().has_previous_output(tmp_path) is True
+    assert VaspAdapter().has_previous_output(tmp_path) is True
 
 
 def test_has_previous_output_incar_py_suppressed(tmp_path: Path) -> None:
     """--no-incar-py ignores INCAR.py."""
     (tmp_path / "INCAR.py").touch()
-    assert _adapter(no_incar_py=True).has_previous_output(tmp_path) is False
+    assert VaspAdapter(no_incar_py=True).has_previous_output(tmp_path) is False
 
 
 def test_has_previous_output_from_vasp(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -130,7 +125,7 @@ def test_has_previous_output_from_vasp(monkeypatch: pytest.MonkeyPatch, tmp_path
         vasp_mod, "directory_contains_vasp_outputp",
         create_autospec(vasp_mod.directory_contains_vasp_outputp, return_value=True),
     )
-    assert _adapter(no_incar_py=True).has_previous_output(tmp_path) is True
+    assert VaspAdapter(no_incar_py=True).has_previous_output(tmp_path) is True
 
 
 # --- _has_incar_chain / _rotate_incar_chain ---------------------------------
@@ -201,19 +196,19 @@ def test_modify_incar_none_removes_key(tmp_path: Path) -> None:
 def test_setup_commands_vasp_section(tmp_path: Path) -> None:
     """The new [vasp] setup key is preferred."""
     cfg = {"vasp": {"setup": "module load vasp"}}
-    assert _adapter().setup_commands(cfg) == "module load vasp"
+    assert VaspAdapter().setup_commands(cfg) == "module load vasp"
 
 
 def test_setup_commands_legacy_fallback() -> None:
     """Without [vasp], the legacy VASP-setup key is used."""
     cfg = {"VASP-setup": "module load legacy"}
-    assert _adapter().setup_commands(cfg) == "module load legacy"
+    assert VaspAdapter().setup_commands(cfg) == "module load legacy"
 
 
 def test_setup_commands_no_vasp_config() -> None:
     """--no-vasp-config returns an empty string."""
     cfg = {"vasp": {"setup": "module load vasp"}}
-    assert _adapter(no_vasp_config=True).setup_commands(cfg) == ""
+    assert VaspAdapter(no_vasp_config=True).setup_commands(cfg) == ""
 
 
 # --- _direct_vasp_script ----------------------------------------------------
@@ -222,7 +217,7 @@ def test_setup_commands_no_vasp_config() -> None:
 def test_direct_vasp_script_default_mpiexec(monkeypatch: pytest.MonkeyPatch) -> None:
     """The direct script exports VASP_COMMAND with the default launcher."""
     monkeypatch.setenv("VASP_PATH", "/vasp")
-    adapter = _adapter(vasp_variant="std")
+    adapter = VaspAdapter(vasp_variant="std")
     script = adapter._direct_vasp_script({})
     assert 'export VASP_COMMAND="mpiexec /vasp/bin/vasp_std"' in script
     assert script.endswith("$VASP_COMMAND")
@@ -231,7 +226,7 @@ def test_direct_vasp_script_default_mpiexec(monkeypatch: pytest.MonkeyPatch) -> 
 def test_direct_vasp_script_custom_mpiexec(monkeypatch: pytest.MonkeyPatch) -> None:
     """A server mpiexec key overrides the default launcher."""
     monkeypatch.setenv("VASP_PATH", "/vasp")
-    adapter = _adapter()
+    adapter = VaspAdapter()
     script = adapter._direct_vasp_script({"mpiexec": "srun"})
     assert 'export VASP_COMMAND="srun /vasp/bin/vasp_ncl"' in script
 
@@ -239,7 +234,7 @@ def test_direct_vasp_script_custom_mpiexec(monkeypatch: pytest.MonkeyPatch) -> N
 def test_direct_vasp_script_explicit_empty_mpiexec(monkeypatch: pytest.MonkeyPatch) -> None:
     """An explicit empty mpiexec key disables the launcher (bare binary)."""
     monkeypatch.setenv("VASP_PATH", "/vasp")
-    adapter = _adapter()
+    adapter = VaspAdapter()
     script = adapter._direct_vasp_script({"mpiexec": ""})
     assert 'export VASP_COMMAND="/vasp/bin/vasp_ncl"' in script
 
@@ -249,13 +244,13 @@ def test_direct_vasp_script_explicit_empty_mpiexec(monkeypatch: pytest.MonkeyPat
 
 def test_mpiexec_command_explicit(monkeypatch: pytest.MonkeyPatch) -> None:
     """An explicit mpiexec key is used verbatim, including empty."""
-    assert _adapter()._mpiexec_command({"mpiexec": "srun"}) == "srun"
-    assert _adapter()._mpiexec_command({"mpiexec": ""}) == ""
+    assert VaspAdapter()._mpiexec_command({"mpiexec": "srun"}) == "srun"
+    assert VaspAdapter()._mpiexec_command({"mpiexec": ""}) == ""
 
 
 def test_mpiexec_command_default() -> None:
     """Without an explicit key, mpiexec is always returned."""
-    assert _adapter()._mpiexec_command({}) == "mpiexec"
+    assert VaspAdapter()._mpiexec_command({}) == "mpiexec"
 
 
 # --- _incar_py_script -------------------------------------------------------
@@ -263,7 +258,7 @@ def test_mpiexec_command_default() -> None:
 
 def test_incar_py_script_string(monkeypatch: pytest.MonkeyPatch) -> None:
     """The INCAR.py script wraps the python heredoc and exports VASP_COMMAND."""
-    adapter = _adapter()
+    adapter = VaspAdapter()
     script = adapter._incar_py_script(Path("."))
     assert script.startswith('export VASP_COMMAND="gorun vasp --local')
     assert "python <<EOF" in script
@@ -276,7 +271,7 @@ def test_generate_run_commands_prefers_incar_py(
         tmp_path: Path) -> None:
     """With INCAR.py present, the ASE wrapper path is used."""
     (tmp_path / "INCAR.py").touch()
-    adapter = _adapter()
+    adapter = VaspAdapter()
     script = adapter.generate_run_commands(tmp_path, {})
     assert "python <<EOF" in script
 
@@ -286,7 +281,7 @@ def test_generate_run_commands_direct_without_incar_py(
         tmp_path: Path) -> None:
     """Without INCAR.py the direct VASP path is used."""
     monkeypatch.setenv("VASP_PATH", "/vasp")
-    adapter = _adapter()
+    adapter = VaspAdapter()
     script = adapter.generate_run_commands(tmp_path, {})
     assert "export VASP_COMMAND=" in script
 
@@ -302,7 +297,7 @@ def test_prepare_inputs_potcar_keep_skip(
     regenerate = create_autospec(vasp_mod._regenerate_potcar, return_value=None)
     monkeypatch.setattr(vasp_mod, "_regenerate_potcar", regenerate)
 
-    _adapter().prepare_inputs(vasp_input_dir, keep={"POTCAR"})
+    VaspAdapter().prepare_inputs(vasp_input_dir, keep={"POTCAR"})
     regenerate.assert_not_called()
 
 
@@ -313,7 +308,7 @@ def test_prepare_inputs_potcar_missing_regenerates(
     regenerate = create_autospec(vasp_mod._regenerate_potcar, return_value=None)
     monkeypatch.setattr(vasp_mod, "_regenerate_potcar", regenerate)
 
-    _adapter().prepare_inputs(vasp_input_dir, keep=set())
+    VaspAdapter().prepare_inputs(vasp_input_dir, keep=set())
     regenerate.assert_called_once_with(str(vasp_input_dir))
 
 
@@ -362,7 +357,7 @@ def test_prepare_inputs_keep_none(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
     (tmp_path / "INCAR").touch()
     monkeypatch.setattr(vasp_mod, "mdp", create_autospec(vasp_mod.mdp, return_value=False))
     _patch_convergence(monkeypatch, converged = False)
-    adapter = _adapter()
+    adapter = VaspAdapter()
     with patch.object(VaspAdapter, "_prepare_single", autospec=True, return_value=None) as prepare:
         adapter.prepare_inputs(tmp_path, keep=None)
     prepare.assert_called_once_with(adapter, tmp_path, set())
@@ -378,7 +373,7 @@ def test_prepare_inputs_force_skips_incar_chain(
     monkeypatch.setattr(vasp_mod, "_rotate_incar_chain", rotate)
 
     with patch.object(VaspAdapter, "_prepare_single", autospec=True, return_value=None):
-        _adapter().prepare_inputs(tmp_path, force=True)
+        VaspAdapter().prepare_inputs(tmp_path, force=True)
     rotate.assert_not_called()
 
 
@@ -395,7 +390,7 @@ def test_prepare_inputs_applies_incar_mods_before_prepare(
     steps = Mock()
     steps.attach_mock(modify, "modify")
 
-    adapter = _adapter(incar_mods=mods)
+    adapter = VaspAdapter(incar_mods=mods)
     with patch.object(VaspAdapter, "_prepare_single", autospec=True, return_value=None) as prepare:
         steps.attach_mock(prepare, "prepare")
         adapter.prepare_inputs(tmp_path)
@@ -426,7 +421,7 @@ def test_prepare_inputs_neb_subdirs(
     monkeypatch.setattr(vasp_mod, "mdp", create_autospec(vasp_mod.mdp, return_value=False))
     _patch_convergence(monkeypatch, converged = False)
     monkeypatch.setattr(vasp_mod, "nebp", create_autospec(vasp_mod.nebp, return_value=True))
-    adapter = _adapter(no_clean=no_clean, no_backup=no_backup)
+    adapter = VaspAdapter(no_clean=no_clean, no_backup=no_backup)
     with patch.object(VaspAdapter, "_prepare_single", autospec=True, return_value=None) as prepare:
         adapter.prepare_inputs(tmp_path)
     assert prepare.call_args_list == [
@@ -461,7 +456,7 @@ def test_prepare_single_keep_poscar(
     copy_contcar = create_autospec(vasp_mod.contcar_to_poscar, return_value=None)
     monkeypatch.setattr(vasp_mod, "contcar_to_poscar", copy_contcar)
 
-    _adapter()._prepare_single(vasp_input_dir, keep={"POSCAR"})
+    VaspAdapter()._prepare_single(vasp_input_dir, keep={"POSCAR"})
     out = capsys.readouterr().out
     if poscar_exists:
         assert "Keeping existing POSCAR" in out

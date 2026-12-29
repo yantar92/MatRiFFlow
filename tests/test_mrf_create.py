@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from typing import Literal
 from unittest.mock import create_autospec, patch
 
 import pymatgen.core as pmg
@@ -33,7 +34,7 @@ Direct
 """
 
 
-def _write_poscar(path) -> None:
+def _write_poscar(path: Path) -> None:
     """Write a single-atom Si POSCAR to *path*."""
     path.write_text(POSCAR)
 
@@ -137,25 +138,41 @@ def test_create_from_mpid_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
 ## create
 
 
-def _patch_inputset(monkeypatch: pytest.MonkeyPatch):
-    """Replace MRFStandardVaspInputSet with a recording fake.
+# Distinguish the three dispatch paths without constructing a real structure.
+type _StructureSentinel = Literal['FROM_FILE', 'FROM_ATOM', 'FROM_MPID']
 
-    Returns the list of created fake instances.
-    """
-    records = []
 
-    class _FakeInputSet:
-        def __init__(self, structure=None, **kwargs) -> None:
-            self.structure = structure
-            self.kwargs = kwargs
-            self.incar = {'SYSTEM': 'TestSystem'}
-            self.written = None
-            records.append(self)
+class _FakeInputSet:
+    """Capture the dispatched structure sentinel, settings and write destination."""
 
-        def write_input(self, output_dir=None) -> None:
-            self.written = output_dir
+    def __init__(
+            self,
+            structure: _StructureSentinel | None,
+            kwargs: dict[str, dict[str, str | int]]) -> None:
+        """Store the arguments passed to the input-set replacement."""
+        self.structure = structure
+        self.kwargs = kwargs
+        self.incar = {'SYSTEM': 'TestSystem'}
+        self.written: str | None = None
 
-    monkeypatch.setattr(mrf_create, 'MRFStandardVaspInputSet', _FakeInputSet)
+    def write_input(self, output_dir: str | None = None) -> None:
+        """Record where the input set would be written."""
+        self.written = output_dir
+
+
+def _patch_inputset(monkeypatch: pytest.MonkeyPatch) -> list[_FakeInputSet]:
+    """Replace MRFStandardVaspInputSet and collect the resulting input sets."""
+    records: list[_FakeInputSet] = []
+
+    def make_inputset(
+            structure: _StructureSentinel | None = None,
+            **kwargs: dict[str, str | int]) -> _FakeInputSet:
+        """Create and record a fake input set."""
+        inputset = _FakeInputSet(structure, kwargs)
+        records.append(inputset)
+        return inputset
+
+    monkeypatch.setattr(mrf_create, 'MRFStandardVaspInputSet', make_inputset)
     return records
 
 

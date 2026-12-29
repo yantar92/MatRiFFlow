@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import gzip
 import warnings
+from collections.abc import Iterable
 from pathlib import Path
+from typing import NoReturn, Self
 from unittest.mock import Mock, call, create_autospec
 
 import pytest
@@ -304,8 +306,12 @@ def test_directory_converged_p_no_output(tmp_path: Path) -> None:
     ],
 )
 def test_directory_converged_p_flags(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, electronic, ionic, manual, expected
-) -> None:
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        electronic: bool,
+        ionic: bool,
+        manual: bool,
+        expected: bool) -> None:
     """directory_converged_p ANDs the three convergence flags."""
     monkeypatch.setattr(
         clean_mod, "directory_contains_vasp_outputp",
@@ -313,7 +319,8 @@ def test_directory_converged_p_flags(
     )
 
     class _FakeVaspDir:
-        def __init__(self, path):
+        def __init__(self, path: str | Path) -> None:
+            """Report the convergence flags supplied by the test case."""
             self.converged_electronic = electronic
             self.converged_ionic = ionic
             self.converged_manual = manual
@@ -383,14 +390,14 @@ def test_put_vdw_kernel_warns_when_missing(monkeypatch: pytest.MonkeyPatch, tmp_
 class _FakePoscar:
     """Stand-in for pymatgen Poscar reporting a single Li site."""
 
-    site_symbols = ["Li"]
-
-    def __init__(self, site_symbols):
-        self.site_symbols = site_symbols
+    def __init__(self) -> None:
+        """Report a single lithium species."""
+        self.site_symbols = ['Li']
 
     @classmethod
-    def from_file(cls, path, check_for_potcar=False):
-        return cls(cls.site_symbols)
+    def from_file(cls, path: str | Path, check_for_potcar: bool = False) -> Self:
+        """Return the fixed Li prototype without reading PATH."""
+        return cls()
 
 
 class _FakePotcar:
@@ -398,19 +405,23 @@ class _FakePotcar:
 
     pad_size = 50
 
-    def __init__(self, symbols, functional=None):
+    def __init__(self, symbols: Iterable[str], functional: str | None = None) -> None:
+        """Store the potential symbols and functional."""
         self.symbols = list(symbols)
         self.functional = functional
 
     @property
-    def _header(self):
+    def _header(self) -> str:
+        """Encode the potential symbols as a header line."""
         return "SYMS=" + ",".join(self.symbols) + "\n"
 
-    def write_file(self, path):
+    def write_file(self, path: str | Path) -> None:
+        """Write the symbol header followed by padding to PATH."""
         Path(path).write_text(self._header + "x" * self.pad_size)
 
     @classmethod
-    def from_file(cls, path):
+    def from_file(cls, path: str | Path) -> Self:
+        """Read the potential symbols from the fake POTCAR header."""
         line = Path(path).read_text().splitlines()[0]
         syms = line.split("=", 1)[1].split(",")
         return cls(syms)
@@ -445,13 +456,16 @@ def test_generate_potcar_neb_fallback(monkeypatch: pytest.MonkeyPatch, tmp_path:
     (tmp_path / "00").mkdir()
     (tmp_path / "00" / "POSCAR").write_text("neb poscar")
 
-    seen = []
+    seen: list[str] = []
 
     class _RecordingPoscar(_FakePoscar):
+        """Record which image supplies the NEB structure."""
+
         @classmethod
-        def from_file(cls, path, check_for_potcar=False):
+        def from_file(cls, path: str | Path, check_for_potcar: bool = False) -> Self:
+            """Record the selected POSCAR path before returning the prototype."""
             seen.append(str(path))
-            return cls(cls.site_symbols)
+            return super().from_file(path, check_for_potcar = check_for_potcar)
 
     _install_potcar_fakes(monkeypatch, symbol_map={"Li": "Li_sv"}, is_neb=True)
     monkeypatch.setattr(clean_mod, "Poscar", _RecordingPoscar)
@@ -468,8 +482,11 @@ def test_generate_potcar_keep_existing(monkeypatch: pytest.MonkeyPatch, tmp_path
     monkeypatch.setattr(clean_mod, "nebp", create_autospec(clean_mod.nebp, return_value=False))
 
     class _BoomPoscar:
+        """Fail if keeping a POTCAR still reads the structure."""
+
         @classmethod
-        def from_file(cls, *args, **kwargs):
+        def from_file(cls, path: str | Path, check_for_potcar: bool = False) -> NoReturn:
+            """Fail if keeping POTCAR still tries to read POSCAR."""
             raise AssertionError("Poscar.from_file should not be called")
 
     monkeypatch.setattr(clean_mod, "Poscar", _BoomPoscar)

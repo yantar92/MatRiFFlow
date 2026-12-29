@@ -152,32 +152,46 @@ def test_require_type_sequence_optimized() -> None:
     assert result.returncode == 0, result.stderr
 
 
+def _same_integer(a: int, b: int) -> bool:
+    """Compare two integers for equality."""
+    return a == b
+
+
 def test_groupby_cmp_groups_equivalent() -> None:
     """Equivalent items are grouped together regardless of position."""
-    assert groupby_cmp([1, 2, 3, 1, 2], lambda a, b: a == b) == \
-        [[1, 1], [2, 2], [3]]
+    assert groupby_cmp([1, 2, 3, 1, 2], _same_integer) == [[1, 1], [2, 2], [3]]
 
 
 def test_groupby_cmp_all_distinct() -> None:
     """Items that never compare equal each get their own group."""
-    assert groupby_cmp([1, 2, 3], lambda a, b: a == b) == [[1], [2], [3]]
+    assert groupby_cmp([1, 2, 3], _same_integer) == [[1], [2], [3]]
 
 
 def test_groupby_cmp_empty() -> None:
     """An empty input yields no groups."""
-    assert groupby_cmp([], lambda a, b: a == b) == []
+    assert groupby_cmp([], _same_integer) == []
 
 
 def test_groupby_cmp_custom_equality() -> None:
     """The caller-supplied comparison decides group membership."""
-    result = groupby_cmp([1, 2, 3, 4], lambda a, b: a % 2 == b % 2)
+    def same_parity(a: int, b: int) -> bool:
+        """Check whether the integers have the same remainder modulo two."""
+        return a % 2 == b % 2
+
+    result = groupby_cmp([1, 2, 3, 4], same_parity)
     assert result == [[1, 3], [2, 4]]
 
 
 def test_groupby_cmp_title_function() -> None:
     """title_function is invoked once per item with the item itself."""
-    calls: list = []
-    groupby_cmp([1, 2], lambda a, b: a == b, title_function=calls.append)
+    calls: list[int] = []
+
+    def record_title(item: int) -> str:
+        """Record the item and return its title for logging."""
+        calls.append(item)
+        return str(item)
+
+    groupby_cmp([1, 2], _same_integer, title_function=record_title)
     assert calls == [1, 2]
 
 

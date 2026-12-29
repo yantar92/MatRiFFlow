@@ -252,7 +252,7 @@ def _diagnostic_run() -> Vasprun:
 
 @pytest.mark.parametrize(
     ('pressure', 'expected'), [(2.0, True), (3.0, True), (4.0, False)])
-def test_check_stress_threshold(pressure, expected) -> None:
+def test_check_stress_threshold(pressure: float, expected: bool) -> None:
     """Hydrostatic pressure uses the trace and accepts the threshold itself."""
     run = _diagnostic_run()
     # Unequal diagonal terms and large shear distinguish trace from max stress.
@@ -280,7 +280,8 @@ def test_check_stress_threshold(pressure, expected) -> None:
      ([[0.05, 0, 0], [0, 0, 0]], True),
      ([[0.04, 0.04, 0], [0, 0, 0]], False),
      ([[0, 0, 0], [0, -0.06, 0]], False)])
-def test_check_forces_uses_largest_vector_norm(forces, expected) -> None:
+def test_check_forces_uses_largest_vector_norm(
+        forces: list[list[float]], expected: bool) -> None:
     """The largest atom-wise norm, not the largest component, sets the result."""
     run = _diagnostic_run()
     run.ionic_steps = [{'forces': forces}]
@@ -304,7 +305,7 @@ def test_check_forces_uses_largest_vector_norm(forces, expected) -> None:
 
 @pytest.mark.parametrize(
     ('free_force', 'expected'), [(0.03, True), (0.06, False)])
-def test_check_forces_respects_selective_dynamics(free_force, expected) -> None:
+def test_check_forces_respects_selective_dynamics(free_force: float, expected: bool) -> None:
     """Fixed directions and fully fixed atoms do not enter the force norm."""
     run = _diagnostic_run()
     run.final_structure.add_site_property(
@@ -327,10 +328,11 @@ def test_check_forces_respects_selective_dynamics(free_force, expected) -> None:
 
 
 @pytest.mark.parametrize('n_atoms', [1, 4])
-def test_check_energy_increase_normalizes_by_atom_count(n_atoms) -> None:
+def test_check_energy_increase_normalizes_by_atom_count(n_atoms: int) -> None:
     """The same total-energy increase can pass for a larger structure."""
     run = _diagnostic_run()
-    run.initial_structure = run.initial_structure[:1] * n_atoms
+    run.initial_structure = Structure(
+        run.initial_structure.lattice, ['Li'] * n_atoms, [[0, 0, 0]] * n_atoms)
     run.ionic_steps = [{'e_0_energy': -2.0}, {'e_0_energy': -1.75}]
     tolerance = 0.125
 
@@ -358,10 +360,12 @@ def test_check_energy_increase_normalizes_by_atom_count(n_atoms) -> None:
     [[], [{'e_0_energy': -2.0}], [{}], [None],
      [{'e_0_energy': 'invalid'}, {'e_0_energy': -1.0}],
      [{'e_0_energy': -2.0}, {'e_0_energy': 'invalid'}]])
-def test_check_energy_increase_skips_insufficient_or_invalid_data(ionic_steps) -> None:
+def test_check_energy_increase_skips_insufficient_or_invalid_data(
+        ionic_steps: list[dict[str, float | str] | None]) -> None:
     """Incomplete or unparseable energy histories do not produce a diagnosis."""
     run = _diagnostic_run()
-    run.ionic_steps = ionic_steps
+    # Inject malformed steps that do not satisfy the parser's declared type.
+    setattr(run, 'ionic_steps', ionic_steps)
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always', VaspWarning)

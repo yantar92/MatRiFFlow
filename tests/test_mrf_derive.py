@@ -9,10 +9,11 @@
 from __future__ import annotations
 
 import argparse
-import copy
-import dataclasses
 import os
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict
 from unittest.mock import create_autospec
 
 import pytest
@@ -20,6 +21,7 @@ from pymatgen.core import Lattice, Structure
 from pymatgen.io.vasp.inputs import Kpoints
 
 import matrifflow.pymatgen.cli.mrf_derive as mrf_derive
+from matrifflow.common import require_type
 
 
 def _make_structure() -> Structure:
@@ -80,47 +82,48 @@ def test_validate_potcar_pair_missing_underscore() -> None:
 ## Recording fake for MRFDerivedInputSet
 
 
-def _patch_inputset(monkeypatch: pytest.MonkeyPatch, structure=None):
-    """Replace MRFDerivedInputSet with a recording fake.
+@dataclass(eq = False)
+class _FakeInputSet:
+    """Keep the original constructor arguments and mutable subcommand state.
 
-    The fake captures constructor kwargs and exposes the writable
-    attributes the derive subcommands mutate.  It also patches
-    :func:`dataclasses.replace`, which :func:`strain` and :func:`insert`
-    use to copy an inputset.
-
-    Returns the list of created fake instances.
+    Attributes:
+        structure (Structure | None): Source structure, if the handler needs one.
+        kwargs (dict[str, object]): Explicit options, without constructor defaults.
+        name (str): Output directory suffix assigned by the handler.
+        prev_kpoints (Kpoints | None): Explicit mesh, if supplied.
     """
+
+    structure: Structure | None
+    kwargs: dict[str, object]
+    name: str = ''
+    prev_kpoints: Kpoints | None = None
+
+    @property
+    def incar_overrides(self) -> dict[str, object]:
+        """Return the INCAR settings explicitly passed by the subcommand."""
+        return require_type(self.kwargs['user_incar_settings'], dict[str, object])
+
+
+def _patch_inputset(
+        monkeypatch: pytest.MonkeyPatch,
+        structure: Structure | None=None) -> list[_FakeInputSet]:
+    """Patch the constructor with an autospec and return its live list of fake instances."""
     records: list[_FakeInputSet] = []
 
-    class _FakeInputSet:
-        def __init__(self, **kwargs) -> None:
-            self.kwargs = kwargs
-            self.structure = structure
-            self.name = ""
-            self.prev_kpoints = None
-            self.prev_incar = None
-            self.files_to_transfer: dict = {}
-            self.written = None
-            records.append(self)
+    def make_inputset(**kwargs: object) -> _FakeInputSet:
+        """Record one input set per constructor call, excluding dataclass copies."""
+        inputset = _FakeInputSet(structure, kwargs)
+        records.append(inputset)
+        return inputset
 
-        def write_input(self, output_dir=None, **kw) -> None:
-            self.written = output_dir
-
-    def _fake_replace(obj: _FakeInputSet, **changes: object) -> _FakeInputSet:
-        """Copy the fake input set and apply the requested attribute changes."""
-        new = copy.copy(obj)
-        for key, value in changes.items():
-            setattr(new, key, value)
-        return new
-
-    monkeypatch.setattr(mrf_derive, "MRFDerivedInputSet", _FakeInputSet)
-    monkeypatch.setattr(dataclasses, "replace", _fake_replace)
+    constructor = create_autospec(mrf_derive.MRFDerivedInputSet, side_effect = make_inputset)
+    monkeypatch.setattr(mrf_derive, 'MRFDerivedInputSet', constructor)
     return records
 
 
-def _ns(**kwargs) -> argparse.Namespace:
+def _ns(**kwargs: object) -> argparse.Namespace:
     """Build a Namespace with the common derive args pre-filled."""
-    defaults = {"input_directory": ".", "inherit_prev_incarpy": False}
+    defaults: dict[str, object] = {"input_directory": ".", "inherit_prev_incarpy": False}
     defaults.update(kwargs)
     return argparse.Namespace(**defaults)
 
@@ -192,7 +195,7 @@ def test_functional_sets_name_and_kwarg(monkeypatch: pytest.MonkeyPatch) -> None
     """Functional passes the choice through and names the output dir."""
     records = _patch_inputset(monkeypatch)
     result = mrf_derive.functional(_ns(functional_type="optB88-vdW"))
-    assert records[0].kwargs["functional"] == "optB88-vdW"
+    assert records[0].kwargs.get("functional") == "optB88-vdW"
     assert records[0].name == "optB88-vdW"
     assert result["inputsets"] == [records[0]]
 
@@ -206,7 +209,8 @@ def test_supercell_scales_and_rescales(monkeypatch: pytest.MonkeyPatch) -> None:
     args = _ns(supercell_size="2x1x1", kpoint_density=8000)
     result = mrf_derive.supercell(args)
 
-    assert records[0].kwargs["user_kpoints_settings"] == {"grid_density": 8000}
+    assert records[0].kwargs.get("user_kpoints_settings") == {"grid_density": 8000}
+    assert records[0].structure is not None
     assert len(records[0].structure) == 8  # 4 * 2 * 1 * 1
     assert records[0].name == "2x1x1"
     assert result["inputsets"] == [records[0]]
@@ -233,7 +237,7 @@ def test_kpoints_density_path(monkeypatch: pytest.MonkeyPatch) -> None:
     args = _ns(grid=None, density=8000)
     result = mrf_derive.kpoints(args)
 
-    assert records[0].kwargs["user_kpoints_settings"] == {"grid_density": 8000}
+    assert records[0].kwargs.get("user_kpoints_settings") == {"grid_density": 8000}
     assert records[0].name == "KPOINTS.8000"
     assert result["inputsets"] == [records[0]]
 
@@ -246,7 +250,7 @@ def test_scf_sets_static_incar(monkeypatch: pytest.MonkeyPatch) -> None:
     records = _patch_inputset(monkeypatch)
     result = mrf_derive.scf(_ns())
 
-    assert records[0].kwargs["user_incar_settings"] == {
+    assert records[0].kwargs.get("user_incar_settings") == {
         "NSW": 0, "IBRION": -1, "ISMEAR": -5,
         "IMAGES": None, "SPRING": None,
     }
@@ -263,7 +267,7 @@ def test_relax_position_only(monkeypatch: pytest.MonkeyPatch) -> None:
     args = _ns(isif="RELAX_POS", auto_encut=False)
     result = mrf_derive.relax(args)
 
-    overrides = records[0].kwargs["user_incar_settings"]
+    overrides = records[0].incar_overrides
     assert overrides["ISTART"] == 0
     assert overrides["NSW"] == 500
     assert overrides["IBRION"] == 2
@@ -282,7 +286,8 @@ def test_relax_auto_encut_shape_volume(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.warns(UserWarning, match="Shape/volume relaxation"):
         mrf_derive.relax(args)
 
-    assert records[0].kwargs["user_incar_settings"]["ENCUT"] == 550.0
+    overrides = records[0].incar_overrides
+    assert overrides["ENCUT"] == 550.0
 
 
 def test_relax_auto_encut_fixed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -292,7 +297,8 @@ def test_relax_auto_encut_fixed(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.warns(UserWarning, match="Shape and volume are fixed"):
         mrf_derive.relax(args)
 
-    assert records[0].kwargs["user_incar_settings"]["ENCUT"] == 500.0
+    overrides = records[0].incar_overrides
+    assert overrides["ENCUT"] == 500.0
 
 
 ## incar
@@ -304,7 +310,7 @@ def test_incar_sets_and_unsets(monkeypatch: pytest.MonkeyPatch) -> None:
     args = _ns(parameters=["ENCUT:520", "ISMEAR:None"])
     result = mrf_derive.incar(args)
 
-    assert records[0].kwargs["user_incar_settings"] == {
+    assert records[0].kwargs.get("user_incar_settings") == {
         "ENCUT": "520", "ISMEAR": None,
     }
     assert records[0].name == "ENCUT.520,ISMEAR.None"
@@ -317,7 +323,7 @@ def test_incar_no_parameters_warns(monkeypatch: pytest.MonkeyPatch) -> None:
     args = _ns(parameters=None)
     with pytest.warns(UserWarning, match="No INCAR settings"):
         mrf_derive.incar(args)
-    assert records[0].kwargs["user_incar_settings"] == {}
+    assert records[0].kwargs.get("user_incar_settings") == {}
 
 
 ## potcar
@@ -461,8 +467,9 @@ def test_fix_discard_previous(monkeypatch: pytest.MonkeyPatch) -> None:
 ## strain
 
 
-def _strain_args(**over):
-    base = dict(
+def _strain_args(**over: str | int | list[bool]) -> argparse.Namespace:
+    """Build strain arguments with unchanged default lattice parameters."""
+    base: dict[str, str | int | list[bool] | None] = dict(
         input_directory=".",
         inherit_prev_incarpy=False,
         selective_dynamics=None,
@@ -488,6 +495,7 @@ def test_strain_percent_multi_step(monkeypatch: pytest.MonkeyPatch) -> None:
     assert outputs[0].structure.lattice.a == pytest.approx(3.92)
     assert outputs[1].structure.lattice.a == pytest.approx(4.0)
     # The original inputset structure is not mutated.
+    assert records[0].structure is not None
     assert records[0].structure.lattice.a == pytest.approx(4.0)
 
 
@@ -543,21 +551,43 @@ def test_delete_missing_species_warns(monkeypatch: pytest.MonkeyPatch) -> None:
 ## insert
 
 
-def _patch_transformer(monkeypatch: pytest.MonkeyPatch, structures):
-    """Replace InsertMoleculeTransformation with a recording fake."""
-    instances: list = []
+# Insert options recorded by the transformer factory.
+type _InsertOption = float | bool | list[bool] | None
 
-    class _FakeTransformer:
-        def __init__(self, atom, **kwargs) -> None:
-            self.atom = atom
-            self.kwargs = kwargs
-            instances.append(self)
 
-        def all_inserts(self, structure, limit=None):
-            return structures
+class _FakeTransformer:
+    """Record insert options and supply predetermined insertion results."""
 
-    monkeypatch.setattr(
-        mrf_derive, "InsertMoleculeTransformation", _FakeTransformer)
+    def __init__(
+            self,
+            atom: str,
+            kwargs: dict[str, _InsertOption],
+            structures: list[Structure]) -> None:
+        """Store the insert options and the structures to return."""
+        self.atom = atom
+        self.kwargs = kwargs
+        self._structures = structures
+
+    def all_inserts(self, structure: Structure, limit: int | None = None) -> list[Structure]:
+        """Return the test structures without performing an insertion search."""
+        return self._structures
+
+
+def _patch_transformer(
+        monkeypatch: pytest.MonkeyPatch,
+        structures: list[Structure]) -> list[_FakeTransformer]:
+    """Replace InsertMoleculeTransformation and collect the fake transformers."""
+    instances: list[_FakeTransformer] = []
+
+    def make_transformer(
+            atom: str,
+            **kwargs: _InsertOption) -> _FakeTransformer:
+        """Create and record a fake transformer."""
+        transformer = _FakeTransformer(atom, kwargs, structures)
+        instances.append(transformer)
+        return transformer
+
+    monkeypatch.setattr(mrf_derive, "InsertMoleculeTransformation", make_transformer)
     return instances
 
 
@@ -619,13 +649,29 @@ class _DeriveInputSet:
 
     def __init__(self, name: str) -> None:
         self.name = name
-        self.written = None
+        self.written: str | None = None
 
-    def write_input(self, output_dir=None, **kw) -> None:
+    def write_input(self, output_dir: str | None = None, **kw: object) -> None:
+        """Record where the input set would be written."""
         self.written = output_dir
 
 
-def _derive_args(input_dir, **over) -> argparse.Namespace:
+class _DeriveResult(TypedDict):
+    """Result supplied to the derive orchestrator.
+
+    Attributes:
+        inputsets (list[_DeriveInputSet]): Input sets to write, in dispatch order.
+    """
+
+    inputsets: list[_DeriveInputSet]
+
+
+def _derive_args(
+        input_dir: Path,
+        *,
+        func_derive: Callable[[argparse.Namespace], _DeriveResult]=lambda _: {'inputsets': []},
+        **over: bool | str | None) -> argparse.Namespace:
+    """Build derive arguments with an injectable subcommand callback."""
     base = argparse.Namespace(
         input_directory=str(input_dir),
         force_running=False,
@@ -633,7 +679,7 @@ def _derive_args(input_dir, **over) -> argparse.Namespace:
         output_prefix=None,
         subdir=None,
         overwrite_output="True",
-        func_derive=lambda args: {"inputsets": []},
+        func_derive = func_derive,
     )
     for key, value in over.items():
         setattr(base, key, value)
@@ -685,8 +731,8 @@ def test_derive_empty_output(tmp_path: Path) -> None:
 def test_derive_single_output_path(
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
-        overrides,
-        expected) -> None:
+        overrides: dict[str, str],
+        expected: str) -> None:
     """Output options select the destination of a single derived input set."""
     run = tmp_path / "run"
     run.mkdir()

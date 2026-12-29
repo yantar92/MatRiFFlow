@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import networkx as nx
 import pytest
+from pymatgen.core.structure import Structure
 
 from matrifflow.pymatgen.diffusion.neb import NEB_Graph
 
@@ -25,7 +26,7 @@ def test_native_backend(backend: str | None) -> None:
 
 def test_default_backend() -> None:
     """Omitting backend selection preserves positional constructor arguments."""
-    structures = []
+    structures: list[Structure] = []
     graph = NEB_Graph(structures, [0], True)
 
     assert graph.structures is structures

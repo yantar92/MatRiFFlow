@@ -28,14 +28,16 @@ from matrifflow.gorun.sbatch import (
 )
 
 
-def _args(nodes=None, time=None) -> SimpleNamespace:
+def _args(
+        nodes: int | None=None,
+        time: str | None=None) -> SimpleNamespace:
     """Build a minimal script-args namespace."""
-    return SimpleNamespace(number_of_nodes=nodes, time_limit=time)
+    return SimpleNamespace(number_of_nodes = nodes, time_limit = time)
 
 
-def _config_args(config_path=None) -> SimpleNamespace:
+def _config_args(config_path: str | None = None) -> SimpleNamespace:
     """Build a minimal args namespace for config resolution."""
-    return SimpleNamespace(config=config_path)
+    return SimpleNamespace(config = config_path)
 
 
 # --- load_config ------------------------------------------------------------
@@ -136,7 +138,7 @@ def test_load_config_default_include_uses_xdg_fallback(
 def test_load_config_missing_include_is_error(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        entry) -> None:
+        entry: str) -> None:
     """Neither an absent default nor an absent explicit include is skipped."""
     monkeypatch.setattr(
         sbatch_mod, "_candidate_config_paths", lambda: [str(tmp_path / "absent.toml")]
@@ -149,7 +151,7 @@ def test_load_config_missing_include_is_error(
 
 
 @pytest.mark.parametrize("value", ['"default"', '[""]', "[42]"])
-def test_load_config_invalid_includes_are_rejected(tmp_path: Path, value) -> None:
+def test_load_config_invalid_includes_are_rejected(tmp_path: Path, value: str) -> None:
     """Include must be an array of non-empty path strings."""
     project = tmp_path / "project.toml"
     project.write_text(f"include = {value}\n")

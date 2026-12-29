@@ -19,7 +19,6 @@ exercising the full grid scan + symmetry dedup path.
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -240,7 +239,7 @@ def test_molecule_rotation_end_to_end(tmp_path: Path) -> None:
     # angle triplets collapse to 7 because beta=0 makes the two z-rotations
     # (alpha and gamma) degenerate.
     assert len(inserts) == 49
-    orientations = set()
+    orientations: set[tuple[tuple[np.float64, ...], ...]] = set()
     for structure in inserts:
         assert len(structure) == 4  # host C + O + 2 H
         o_sites = [site for site in structure if site.specie.symbol == "O"]
@@ -588,7 +587,8 @@ def test_multithread_matches_serial_dedup() -> None:
     parallel = InsertMoleculeTransformation(
         "Na", step=4.0, multithread=True).all_inserts(host, limit=3)
 
-    def positions(structures: list[Structure]) -> list[list[tuple]]:
+    def positions(structures: list[Structure]) -> list[list[tuple[float, ...]]]:
+        """Collect sorted sodium positions for each structure."""
         return [
             sorted(
                 tuple(float(c) for c in site.frac_coords)
@@ -634,12 +634,19 @@ def test_negative_limit_shuffles_angle_grid(monkeypatch: pytest.MonkeyPatch) -> 
     transformer = InsertMoleculeTransformation(
         molecule, step=4.0, anglestep=np.pi / 2, matcher=None)
 
-    shuffle = Mock(wraps = np.random.shuffle)
-    monkeypatch.setattr(np.random, 'shuffle', shuffle)
+    shuffled_grids: list[list[list[float]]] = []
+    shuffle = np.random.shuffle
+
+    def record_shuffle(grid: list[list[float]]) -> None:
+        """Record each grid and then shuffle it in place."""
+        shuffled_grids.append(grid)
+        shuffle(grid)
+
+    monkeypatch.setattr(np.random, 'shuffle', record_shuffle)
 
     transformer.all_inserts(host, limit=-2)
 
-    assert any(call.args[0] is transformer._candidate_angles for call in shuffle.call_args_list)
+    assert any(grid is transformer._candidate_angles for grid in shuffled_grids)
 
 
 def test_is_one_to_many() -> None:

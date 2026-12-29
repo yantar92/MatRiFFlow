@@ -20,6 +20,7 @@ import pytest
 from pymatgen.core import Structure
 from pymatgen.io.vasp.inputs import Poscar
 from rich.console import Console
+from rich.table import Table
 
 import matrifflow.pymatgen.cli.mrf_status as mrf_status
 from matrifflow.pymatgen.cli.mrf_status import (
@@ -42,7 +43,7 @@ from matrifflow.pymatgen.cli.mrf_status import (
 )
 from matrifflow.pymatgen.io.vasp.diagnostics import VaspWarnings, VaspWarningRecord
 from matrifflow.pymatgen.io.vasp.inputs import Incar
-from matrifflow.pymatgen.io.vasp.outputs import MeanStd, RunTimingStats
+from matrifflow.pymatgen.io.vasp.outputs import MeanStd, RunTimingStats, Vasprun
 from matrifflow.pymatgen.io.vasp.vaspdir import MRFVaspDir
 
 
@@ -132,23 +133,27 @@ def test_format_duration_units() -> None:
 ## format_timing_stats
 
 
-def _stats(scf: tuple, ionic: tuple) -> RunTimingStats:
+def _stats(
+        *,
+        scf: tuple[int, float, float],
+        ionic: tuple[int, float, float]) -> RunTimingStats:
+    """Build electronic and ionic timing summaries from count, mean, and deviation."""
     return RunTimingStats(
-        scf=MeanStd(*scf),
-        ionic=MeanStd(*ionic),
+        scf = MeanStd(*scf),
+        ionic = MeanStd(*ionic),
     )
 
 
 def test_format_timing_stats_empty() -> None:
     """No recorded SCF cycle produces an empty string."""
     nan = (0, float('nan'), float('nan'))
-    assert format_timing_stats(_stats(nan, nan)) == ''
+    assert format_timing_stats(_stats(scf = nan, ionic = nan)) == ''
 
 
 def test_format_timing_stats_with_std() -> None:
     """At least two samples include the +/- std term."""
     assert format_timing_stats(
-        _stats((2, 6.1, 2.5), (2, 891.0, 30.0))
+        _stats(scf = (2, 6.1, 2.5), ionic = (2, 891.0, 30.0))
     ) == 'SCF: 6s±2s relax: 15m±30s'
 
 
@@ -156,7 +161,7 @@ def test_format_timing_stats_single_sample_omits_std() -> None:
     """A single sample (or NaN std) drops the +/- std term."""
     nan = float('nan')
     assert format_timing_stats(
-        _stats((1, 6.1, nan), (1, 891.0, nan))
+        _stats(scf = (1, 6.1, nan), ionic = (1, 891.0, nan))
     ) == 'SCF: 6s relax: 15m'
 
 
@@ -201,26 +206,37 @@ def test_source_label_renders_relative_path() -> None:
     assert _source_label("/a/b/c") == os.path.relpath("/a/b/c")
 
 
-def _row(**overrides) -> _RunRow:
-    defaults = dict(
-        dir_full='dir',
+def _row(
+        *,
+        dir_full: str = 'dir',
+        is_neb: bool = False,
+        status_label: str = 'unconverged',
+        status_color: str = 'red',
+        warn_names: tuple[str, ...] = (),
+        energy: str = '',
+        fmax: str = '',
+        progress: str = '',
+        cpu_time: str = '',
+        n_cores: str = '',
+        neb_summary: str = '') -> _RunRow:
+    """Build a simulated run row for rendering tests."""
+    return _RunRow(
+        dir_full=dir_full,
         when='now',
         running=False,
         converged=False,
-        is_neb=False,
-        status_label='unconverged',
-        status_color='red',
-        warn_names=(),
-        energy='',
-        fmax='',
+        is_neb=is_neb,
+        status_label=status_label,
+        status_color=status_color,
+        warn_names=warn_names,
+        energy=energy,
+        fmax=fmax,
         per_step='',
-        progress='',
-        cpu_time='',
-        n_cores='',
-        neb_summary='',
+        progress=progress,
+        cpu_time=cpu_time,
+        n_cores=n_cores,
+        neb_summary=neb_summary,
     )
-    defaults.update(overrides)
-    return _RunRow(**defaults)
 
 
 def test_details_text_empty() -> None:
@@ -249,7 +265,11 @@ def test_details_text_cpu_without_cores() -> None:
 
 def test_slurm_runningp_empty_queue(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """An empty slurm queue and no NEB parent means not running."""
-    monkeypatch.setattr(mrf_status, '_slurm_get_queue', lambda: [])
+    def empty_queue() -> list[bytes]:
+        """Simulate a Slurm queue with no jobs."""
+        return []
+
+    monkeypatch.setattr(mrf_status, '_slurm_get_queue', empty_queue)
     assert slurm_runningp(str(tmp_path)) is False
 
 
@@ -367,7 +387,8 @@ class _FakeFile:
 class _FakeLog:
     """A log stand-in exposing the ``.progress`` and ``.file`` attributes."""
 
-    def __init__(self, progress, file_name: str = 'fake.log') -> None:
+    def __init__(self, progress: VaspWarnings, file_name: str = 'fake.log') -> None:
+        """Expose the supplied progress under FILE_NAME."""
         self.progress = progress
         self.file = _FakeFile(file_name)
 
@@ -389,7 +410,8 @@ def test_get_progress_empty_is_n_a() -> None:
 ## _build_status_table / _add_run_row
 
 
-def _render_table(table) -> str:
+def _render_table(table: Table) -> str:
+    """Render TABLE as plain text with ample width for its columns."""
     console = Console(record=True, width=200)
     console.print(table)
     return console.export_text()
@@ -425,12 +447,25 @@ class _FakeVaspdir:
         files (set[str]): Filenames considered present in the run.
     """
 
-    def __init__(self, *, incar=None, nebp=False,
-                 converged_electronic=True, converged_ionic=True,
-                 converged_manual=True, converged_sequence=True,
-                 logs=None, warnings=None, final_energy=-1.0,
-                 run_stats=None, max_force=None, timing_stats=None,
-                 vasprun=None, neb_dirs=None, files: Collection[str] | None = None) -> None:
+    def __init__(
+            self,
+            *,
+            incar: Incar | None = None,
+            nebp: bool = False,
+            converged_electronic: bool = True,
+            converged_ionic: bool = True,
+            converged_manual: bool = True,
+            converged_sequence: bool = True,
+            logs: list[_FakeLog] | None = None,
+            warnings: VaspWarnings | None = None,
+            final_energy: float = -1.0,
+            run_stats: dict[str, float] | None = None,
+            max_force: float | None = None,
+            timing_stats: RunTimingStats | None = None,
+            vasprun: Vasprun | None = None,
+            neb_dirs: list[MRFVaspDir] | None = None,
+            files: Collection[str] | None = None) -> None:
+        """Set the values reported for the simulated VASP run."""
         self._incar = incar
         self.nebp = nebp
         self.converged_electronic = converged_electronic
@@ -447,23 +482,28 @@ class _FakeVaspdir:
         self._neb_dirs = neb_dirs
         self.files = set(files or ())
 
-    def __getitem__(self, item):
+    def __getitem__(self, item: str) -> Incar | Vasprun | None:
+        """Return the simulated INCAR or vasprun.xml contents for ITEM."""
         return {'INCAR': self._incar, 'vasprun.xml': self._vasprun}[item]
 
     def __contains__(self, item: str) -> bool:
         """Return whether ITEM is present in the fake run."""
         return item in self.files
 
-    def output_mtime(self):
+    def output_mtime(self) -> float:
+        """Report the current time as the output modification time."""
         return time.time()
 
-    def logs(self):
+    def logs(self) -> list[_FakeLog]:
+        """Return the available simulated logs."""
         return self._logs
 
-    def max_force(self):
+    def max_force(self) -> float | None:
+        """Return the simulated maximum force, if available."""
         return self._max_force
 
-    def neb_dirs(self):
+    def neb_dirs(self) -> list[MRFVaspDir] | None:
+        """Return the configured NEB images, if available."""
         return self._neb_dirs
 
 
@@ -486,7 +526,11 @@ def _status(
         dirs: Mapping[str, _FakeVaspdir],
         *,
         slurm_paths: Collection[str | Path] = (),
-        **ns) -> tuple[str, int]:
+        nowarn: list[str] | None = None,
+        problematic: bool = False,
+        skip_converged: bool = False,
+        skip_running: bool = False,
+        fast: bool = False) -> tuple[str, int]:
     """Run status() against fake vaspdirs and return (text, exit code).
 
     Forces a non-terminal record console so the non-Live printing path
@@ -506,11 +550,11 @@ def _status(
     monkeypatch.setattr(mrf_status, 'slurm_runningp', is_slurm_running)
     console = Console(record=True, width=100, force_terminal=False)
     monkeypatch.setattr(mrf_status, 'console', console)
-    args = argparse.Namespace(**{
-        'dir': ['.'], 'exclude': None, 'include': None, 'nowarn': None,
-        'problematic': False, 'skip_converged': False,
-        'skip_running': False, 'fast': False, **ns,
-    })
+    args = argparse.Namespace(
+        dir=['.'], exclude=None, include=None, nowarn=nowarn,
+        problematic=problematic, skip_converged=skip_converged,
+        skip_running=skip_running, fast=fast,
+    )
     code = status(args)
     return console.export_text(), code
 
@@ -729,17 +773,21 @@ def test_get_neb_summary_zero_distance_marked_red(tmp_path: Path) -> None:
 ## status() edge cases
 
 
-def _real_status(monkeypatch: pytest.MonkeyPatch, dirs, **ns) -> tuple[str, int]:
+def _real_status(
+        monkeypatch: pytest.MonkeyPatch,
+        directory: Path,
+        *,
+        exclude: str | None = None,
+        include: str | None = None) -> tuple[str, int]:
     """Run status() through the real read_vaspdirs (no fake vaspdirs)."""
     is_slurm_running = create_autospec(slurm_runningp, return_value=False)
     monkeypatch.setattr(mrf_status, 'slurm_runningp', is_slurm_running)
     console = Console(record=True, width=100, force_terminal=False)
     monkeypatch.setattr(mrf_status, 'console', console)
-    args = argparse.Namespace(**{
-        'dir': [str(dirs)], 'exclude': None, 'include': None, 'nowarn': None,
-        'problematic': False, 'skip_converged': False,
-        'skip_running': False, 'fast': False, **ns,
-    })
+    args = argparse.Namespace(
+        dir=[str(directory)], exclude=exclude, include=include, nowarn=None,
+        problematic=False, skip_converged=False, skip_running=False, fast=False,
+    )
     code = status(args)
     return console.export_text(), code
 

@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import argparse
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
+from typing import Literal
 from unittest.mock import NonCallableMock, PropertyMock, create_autospec
 
 import matplotlib
@@ -22,6 +23,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import pytest
 from ase import Atoms
+from matplotlib.text import Annotation
 from pymatgen.analysis.phase_diagram import PDPlotter, PhaseDiagram
 from pymatgen.core import Element, Lattice, Structure
 from pymatgen.entries.computed_entries import ComputedStructureEntry
@@ -29,6 +31,7 @@ from pymatgen.io.ase import AseAtomsAdaptor
 from pymatgen.io.vasp.inputs import Poscar
 
 import matrifflow.pymatgen.cli.mrf_visualize as mrf_visualize
+from matrifflow.common import require_type
 
 
 # ---------------------------------------------------------------------------
@@ -312,7 +315,8 @@ def test_hull_get_entries_from_pickle_filter(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize('id_column', [None, 'missing'])
-def test_hull_get_entries_from_pickle_index_fallback(tmp_path: Path, id_column) -> None:
+def test_hull_get_entries_from_pickle_index_fallback(
+        tmp_path: Path, id_column: str | None) -> None:
     """A disabled or missing ID column uses the row label, not its position."""
     atoms = Atoms("Li", positions=[[0, 0, 0]], cell=[3, 3, 3], pbc=True)
     df = pd.DataFrame(
@@ -329,7 +333,7 @@ def test_hull_get_entries_from_pickle_index_fallback(tmp_path: Path, id_column) 
 class _FakeVaspDir:
     """Minimal stand-in for MRFVaspDir in the recursive reader."""
 
-    def __init__(self, structure, energy, converged=True) -> None:
+    def __init__(self, structure: Structure, energy: float, converged: bool = True) -> None:
         self.final_structure = structure
         self.final_energy = energy
         self.converged = converged
@@ -370,7 +374,7 @@ def test_hull_get_entries_recursively_path_filter(monkeypatch: pytest.MonkeyPatc
     mrf_visualize._hull_get_entries_recursively(
         Path("/root"), include=r"keep", exclude=r"gorun_\d+")
 
-    path_filter = read_vaspdirs.call_args.kwargs["path_filter"]
+    path_filter: Callable[[Path], bool] = read_vaspdirs.call_args.kwargs["path_filter"]
     assert path_filter(Path("/root/gorun_123")) is False
     assert path_filter(Path("/root/keep_dir")) is True
     assert path_filter(Path("/root/other")) is False
@@ -449,8 +453,12 @@ def _hull_entries() -> list[ComputedStructureEntry]:
 
 
 def _mock_vaspdir(
-        *, final_structure=None, initial_structure=None,
-        energy=None, converged=True, nebp=False):
+        *,
+        final_structure: Structure | None = None,
+        initial_structure: Structure | None = None,
+        energy: float | None = None,
+        converged: bool = True,
+        nebp: bool = False) -> NonCallableMock:
     """An MRFVaspDir mock exposing the attributes the CLI reads."""
     vaspdir = create_autospec(mrf_visualize.MRFVaspDir, instance=True)
     # MRFVaspDir is a Mapping, so the mock would otherwise be empty/falsy.
@@ -521,17 +529,23 @@ def test_hull_writes_plots_and_tables(
 
     phase_diagram = PhaseDiagram(
         entries, elements=[Element("C"), Element("Li")])
-    _, stable_entries, unstable_entries = PDPlotter(
-        phase_diagram, show_unstable=0.2).pd_plot_data
+    _, stable_entries, unstable_entries = require_type(
+        PDPlotter(phase_diagram, show_unstable=0.2).pd_plot_data,
+        tuple[
+            list[list[list[float]]],
+            dict[tuple[float, float], ComputedStructureEntry],
+            dict[ComputedStructureEntry, tuple[float, float]],
+        ],
+    )
 
     all_ids = _table_ids(tmp_path / "formation_en.txt")
     assert all_ids == {
-        str(entry.data["ID"])
+        require_type(entry.data["ID"], str)
         for entry in [*unstable_entries, *stable_entries.values()]}
 
     ground_state_ids = _table_ids(tmp_path / "formation_en_gs.txt")
     assert ground_state_ids == {
-        str(entry.data["ID"]) for entry in stable_entries.values()}
+        require_type(entry.data["ID"], str) for entry in stable_entries.values()}
 
     min_entries = pd.read_csv(tmp_path / "formation_en_min.txt", sep=" ")
     assert set(min_entries["Reduced formula"]) == {
@@ -701,8 +715,8 @@ def test_hull_entropy_adjustments(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
         capsys: pytest.CaptureFixture[str],
-        temperature,
-        vibrational) -> None:
+        temperature: float,
+        vibrational: bool) -> None:
     """--entropy and --entropy_vibrational both reach PhaseDiagram."""
     monkeypatch.chdir(tmp_path)
     entries = _hull_entries()
@@ -760,9 +774,9 @@ def test_hull_reads_pickle_input(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 def test_voltage_writes_profile_for_each_xaxis(
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: Path,
-        xaxis,
-        expected_column,
-        expected_label) -> None:
+        xaxis: Literal['capacity_grav', 'capacity_vol', 'x_form', 'frac_x'],
+        expected_column: Literal['capacity', 'x'],
+        expected_label: str) -> None:
     """Every --xaxis choice plots and writes the matching quantity."""
     _patch_hull_entries(monkeypatch, _hull_entries())
     step = create_autospec(plt.step)
@@ -870,8 +884,8 @@ def test_hull_recursive_reader_skips_raising_vaspdir(
         capsys: pytest.CaptureFixture[str]) -> None:
     """A malformed run is skipped, counted, and still reset."""
     broken = _mock_vaspdir()
-    type(broken).final_energy = PropertyMock(
-        side_effect=RuntimeError("corrupt vasprun.xml"))
+    setattr(type(broken), "final_energy", PropertyMock(
+        side_effect=RuntimeError("corrupt vasprun.xml")))
     read_vaspdirs = create_autospec(
         mrf_visualize.MRFVaspDir.read_vaspdirs, return_value={Path("/x/broken"): broken})
     monkeypatch.setattr(mrf_visualize.MRFVaspDir, "read_vaspdirs", staticmethod(read_vaspdirs))
@@ -909,6 +923,7 @@ def test_hull_plot_labels_stable_phases_right_of_center(
     entry = next(
         entry for entry in entries
         if entry.composition.reduced_formula == "Li4C3")
+    assert isinstance(label, Annotation)
     x, y = label.xy
     assert x == pytest.approx(
         entry.composition.get_atomic_fraction(Element("Li")))
@@ -916,10 +931,16 @@ def test_hull_plot_labels_stable_phases_right_of_center(
     plt.close(plt.gcf())
 
 
-def test_visualize_dispatches_to_subcommand(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_visualize_dispatches_to_subcommand() -> None:
     """visualize() calls the dispatch function stored on the namespace."""
-    calls = []
-    args = argparse.Namespace(func_derive=lambda a: calls.append(a) or 7)
+    calls: list[argparse.Namespace] = []
+
+    def dispatch(args: argparse.Namespace) -> int:
+        """Record the dispatch arguments and return the subcommand status."""
+        calls.append(args)
+        return 7
+
+    args = argparse.Namespace(func_derive=dispatch)
 
     assert mrf_visualize.visualize(args) == 7
     assert calls == [args]

@@ -111,7 +111,7 @@ def test_key_in_defaults_true() -> None:
 
 def test_key_in_defaults_false() -> None:
     """A key with no default reports as absent."""
-    defaults = {}
+    defaults: dict[str, object] = {}
     key_section = {"k": "sec"}
     assert _key_in_defaults(defaults, key_section, "k") is False
 
