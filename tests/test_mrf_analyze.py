@@ -18,7 +18,8 @@ from typing import Literal, Never
 
 import pandas as pd
 import pytest
-from pymatgen.core import Lattice, Structure
+from pymatgen.core.lattice import Lattice
+from pymatgen.core.structure import Structure
 from rich.console import Console
 
 import matrifflow.pymatgen.cli.mrf_analyze as mrf_analyze

@@ -21,7 +21,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from pymatgen.core import Lattice, Structure
+from pymatgen.core.lattice import Lattice
+from pymatgen.core.structure import Structure
 
 from matrifflow.pymatgen.io.vasp.diagnostics import VaspWarning
 from matrifflow.pymatgen.io.vasp.outputs import (

@@ -25,7 +25,9 @@ import pytest
 from ase import Atoms
 from matplotlib.text import Annotation
 from pymatgen.analysis.phase_diagram import PDPlotter, PhaseDiagram
-from pymatgen.core import Element, Lattice, Structure
+from pymatgen.core.lattice import Lattice
+from pymatgen.core.periodic_table import Element
+from pymatgen.core.structure import Structure
 from pymatgen.entries.computed_entries import ComputedStructureEntry
 from pymatgen.io.ase import AseAtomsAdaptor
 from pymatgen.io.vasp.inputs import Poscar

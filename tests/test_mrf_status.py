@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest.mock import create_autospec
 
 import pytest
-from pymatgen.core import Structure
+from pymatgen.core.structure import Structure
 from pymatgen.io.vasp.inputs import Poscar
 from rich.console import Console
 from rich.table import Table

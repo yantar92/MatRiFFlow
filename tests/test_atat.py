@@ -9,7 +9,9 @@
 from __future__ import annotations
 
 import numpy as np
-from pymatgen.core import DummySpecies, Lattice, Structure
+from pymatgen.core.lattice import Lattice
+from pymatgen.core.periodic_table import DummySpecies
+from pymatgen.core.structure import Structure
 
 from matrifflow.pymatgen.io.atat import (
     check_sublattice_flip,

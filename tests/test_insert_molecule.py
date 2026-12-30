@@ -23,7 +23,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 from pymatgen.analysis.structure_matcher import StructureMatcher
-from pymatgen.core import Lattice, Molecule, Structure
+from pymatgen.core.lattice import Lattice
+from pymatgen.core.structure import Molecule, Structure
 
 from matrifflow.pymatgen.core.structure import structure_is_valid2
 from matrifflow.pymatgen.transformations.insert_molecule import (

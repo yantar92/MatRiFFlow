@@ -23,7 +23,8 @@ from typing import Never
 from unittest.mock import create_autospec
 
 import pytest
-from pymatgen.core import Lattice, Structure
+from pymatgen.core.lattice import Lattice
+from pymatgen.core.structure import Structure
 from pymatgen.io.vasp.inputs import Kpoints, PmgVaspPspDirError, Poscar, Potcar
 from pymatgen.io.vasp.sets import BadInputSetWarning, VaspInputSet
 

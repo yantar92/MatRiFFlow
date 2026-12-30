@@ -53,7 +53,8 @@ from unittest.mock import Mock, create_autospec
 
 import pytest
 from alive_progress import config_handler
-from pymatgen.core import Lattice, Structure
+from pymatgen.core.lattice import Lattice
+from pymatgen.core.structure import Structure
 from pymatgen.util.testing import MatSciTest
 
 from matrifflow.gorun.adapters.base import SoftwareAdapter

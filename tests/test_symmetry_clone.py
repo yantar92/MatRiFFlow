@@ -18,7 +18,10 @@ from typing import Any
 
 import numpy as np
 import pytest
-from pymatgen.core import Element, Lattice, Structure, SymmOp
+from pymatgen.core.lattice import Lattice
+from pymatgen.core.operations import SymmOp
+from pymatgen.core.periodic_table import Element
+from pymatgen.core.structure import Structure
 
 from matrifflow.pymatgen.transformations.symmetry_clone import (
     SymmetryCloneTransformation,

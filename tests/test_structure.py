@@ -19,7 +19,9 @@ from unittest.mock import create_autospec
 
 import numpy as np
 import pytest
-from pymatgen.core import DummySpecies, Lattice, Structure
+from pymatgen.core.lattice import Lattice
+from pymatgen.core.periodic_table import DummySpecies
+from pymatgen.core.structure import Structure
 
 import matrifflow.pymatgen.core.structure as structure_module
 from matrifflow.pymatgen.core.structure import (
