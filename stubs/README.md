@@ -14,6 +14,14 @@ to the function it returns. The root stub describes these methods and the
 `alive_bar` and `alive_it` definitions. Remove the stub when upstream types
 cover `config_handler.set_global`.
 
+## ASE
+
+ASE 3.29.0 uses bare `IO` in `ase.io.formats.NameOrFile`. The `ase.io`
+stub specifies text and binary streams for `write` and keeps the other
+exports visible. After upgrading ASE, check the writer signature and
+`ase.io` exports. Remove the stub when importing `write` no longer
+produces `reportUnknownVariableType` in `tests/test_adapters_mace.py`.
+
 ## pymatgen
 
 The `pymatgen` and `pymatgen-core` distributions share a namespace. With
