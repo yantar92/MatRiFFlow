@@ -646,7 +646,7 @@ def test_derived_warns_without_vasp_output(tmp_path: Path) -> None:
     """Input-only sources warn that no VASP result can be inherited."""
     _write_poscar(tmp_path)
     with pytest.warns(BadInputSetWarning, match='without VASP output'):
-        MRFDerivedInputSet(directory=tmp_path, no_potcar=True)
+        MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
 
 
 def test_derived_warns_for_unconverged_run(
@@ -654,7 +654,7 @@ def test_derived_warns_for_unconverged_run(
     """A run explicitly marked UNCONVERGED warns despite its output."""
     (converged_relax_vasp_dir / 'UNCONVERGED').touch()
     with pytest.warns(BadInputSetWarning, match='unconverged VASP run'):
-        MRFDerivedInputSet(directory=converged_relax_vasp_dir, no_potcar=True)
+        MRFDerivedInputSet(directory=str(converged_relax_vasp_dir), no_potcar=True)
 
 
 def test_derived_does_not_warn_for_converged_run(
@@ -662,7 +662,7 @@ def test_derived_does_not_warn_for_converged_run(
     """A converged source does not emit the derivation warnings."""
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always', BadInputSetWarning)
-        MRFDerivedInputSet(directory=converged_relax_vasp_dir, no_potcar=True)
+        MRFDerivedInputSet(directory=str(converged_relax_vasp_dir), no_potcar=True)
     assert not any(issubclass(warning.category, BadInputSetWarning)
                    for warning in caught)
 
@@ -892,7 +892,7 @@ def test_derived_prev_incar_from_file(tmp_path: Path) -> None:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         inset = MRFDerivedInputSet(directory=str(tmp_path), no_potcar=True)
-    assert inset.prev_incar is not None
+    assert not isinstance(inset.prev_incar, (str, type(None)))
     assert inset.prev_incar["ENCUT"] == 500.0
     assert inset.prev_incar["NCORE"] == 4
 
@@ -916,7 +916,7 @@ def test_derived_prev_incar_parent_neb_fallback(tmp_path: Path) -> None:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         inset = MRFDerivedInputSet(directory=str(parent / "00"), no_potcar=True)
-    assert inset.prev_incar is not None
+    assert not isinstance(inset.prev_incar, (str, type(None)))
     assert inset.prev_incar["IMAGES"] == 1
     assert inset.prev_incar["ENCUT"] == 500.0
 
@@ -1108,9 +1108,11 @@ def test_neb_update_images_idpp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         warnings.simplefilter("ignore")
         neb.update_images()
 
-    assert len(neb.images) == 5  # IMAGES(3) + 2 endpoints
-    assert all(isinstance(img, MRFVaspInputSet) for img in neb.images)
-    assert all(img.structure is not None for img in neb.images)
+    images = neb.images
+    assert images is not None
+    assert len(images) == 5  # IMAGES(3) + 2 endpoints
+    assert all(isinstance(img, MRFVaspInputSet) for img in images)
+    assert all(img.structure is not None for img in images)
 
 
 def test_neb_update_images_linear(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1125,8 +1127,10 @@ def test_neb_update_images_linear(monkeypatch: pytest.MonkeyPatch) -> None:
         warnings.simplefilter("ignore")
         neb.update_images()
 
-    assert len(neb.images) == 5
-    assert all(img.structure is not None for img in neb.images)
+    images = neb.images
+    assert images is not None
+    assert len(images) == 5
+    assert all(img.structure is not None for img in images)
 
 
 def test_fix_atoms_maybe_fixes_distant_atoms() -> None:
@@ -1190,6 +1194,7 @@ def test_neb_update_images_explicit_endpoints(
         neb.update_images(beg, end)
 
     assert neb.target_structure == end
+    assert neb.images is not None
     assert len(neb.images) == 5
 
 
@@ -1252,10 +1257,11 @@ def test_derived_neb_parent_populates_images(tmp_path: Path) -> None:
         warnings.simplefilter("ignore")
         inset = MRFDerivedInputSet(directory=str(parent), no_potcar=True)
 
-    assert len(inset.images) == 3
-    assert all(isinstance(img, MRFDerivedInputSet) for img in inset.images)
-    assert all(img.structure.reduced_formula == "CsCl"
-               for img in inset.images)
+    images = inset.images
+    assert images is not None
+    assert len(images) == 3
+    assert all(isinstance(img, MRFDerivedInputSet) for img in images)
+    assert all(img.structure.reduced_formula == "CsCl" for img in images)
 
 
 def test_derived_potcar_inheritance(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

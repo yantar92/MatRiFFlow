@@ -43,7 +43,7 @@ from matrifflow.pymatgen.cli.mrf_status import (
 )
 from matrifflow.pymatgen.io.vasp.diagnostics import VaspWarnings, VaspWarningRecord
 from matrifflow.pymatgen.io.vasp.inputs import Incar
-from matrifflow.pymatgen.io.vasp.outputs import MeanStd, RunTimingStats, Vasprun
+from matrifflow.pymatgen.io.vasp.outputs import MeanStd, RunTimingStats, Vasplog, Vasprun
 from matrifflow.pymatgen.io.vasp.vaspdir import MRFVaspDir
 
 
@@ -393,18 +393,21 @@ class _FakeLog:
         self.file = _FakeFile(file_name)
 
 
-def test_get_progress_returns_last_message() -> None:
+def test_get_progress_returns_last_message(tmp_path: Path) -> None:
     """The last of several recorded progress messages is returned."""
-    progress = VaspWarnings([
-        VaspWarningRecord('step_early', 'step: 1/5'),
-        VaspWarningRecord('step_late', 'step: 3/5'),
-    ])
-    assert _get_progress([_FakeLog(progress)]) == 'step: 3/5'
+    log_path = tmp_path / 'stdout'
+    log_path.touch()
+    log = Vasplog(log_path)
+    log.progress.add(VaspWarningRecord('step_early', 'step: 1/5'), emit = False)
+    log.progress.add(VaspWarningRecord('step_late', 'step: 3/5'), emit = False)
+    assert _get_progress([log]) == 'step: 3/5'
 
 
-def test_get_progress_empty_is_n_a() -> None:
+def test_get_progress_empty_is_n_a(tmp_path: Path) -> None:
     """No progress records degrade to N/A."""
-    assert _get_progress([_FakeLog(VaspWarnings())]) == 'N/A'
+    log_path = tmp_path / 'stdout'
+    log_path.write_text('')
+    assert _get_progress([Vasplog(log_path)]) == 'N/A'
 
 
 ## _build_status_table / _add_run_row

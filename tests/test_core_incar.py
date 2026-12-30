@@ -55,19 +55,19 @@ def test_toml_format_value_nonscalar_falls_back_to_repr() -> None:
 
 def test_flatten_toml_merges_sections_into_top_level() -> None:
     """Nested section dicts are flattened; section names are dropped."""
-    raw = {"top": 1, "sec": {"a": 2, "b": 3}}
+    raw: dict[str, object] = {"top": 1, "sec": {"a": 2, "b": 3}}
     assert _flatten_toml(raw) == {"top": 1, "a": 2, "b": 3}
 
 
 def test_flatten_toml_passes_non_dict_values_through() -> None:
     """Non-dict values are copied unchanged."""
-    raw = {"x": "v", "y": 4}
+    raw: dict[str, object] = {"x": "v", "y": 4}
     assert _flatten_toml(raw) == {"x": "v", "y": 4}
 
 
 def test_flatten_toml_later_sections_win_on_key_collision() -> None:
     """When two sections share a key, the later section wins."""
-    raw = {"s1": {"k": 1}, "s2": {"k": 2}}
+    raw: dict[str, object] = {"s1": {"k": 1}, "s2": {"k": 2}}
     assert _flatten_toml(raw) == {"k": 2}
 
 
@@ -76,43 +76,43 @@ def test_flatten_toml_later_sections_win_on_key_collision() -> None:
 
 def test_resolve_default_value_from_section() -> None:
     """A key mapped to a section resolves inside that section's dict."""
-    defaults = {"sec": {"alpha": 10}}
-    key_section = {"alpha": "sec"}
+    defaults: dict[str, object] = {"sec": {"alpha": 10}}
+    key_section: dict[str, str | None] = {"alpha": "sec"}
     assert _resolve_default_value(defaults, key_section, "alpha") == 10
 
 
 def test_resolve_default_value_top_level() -> None:
     """A top-level key (section None) resolves from the top-level dict."""
-    defaults = {"alpha": 10}
-    key_section = {"alpha": None}
+    defaults: dict[str, object] = {"alpha": 10}
+    key_section: dict[str, str | None] = {"alpha": None}
     assert _resolve_default_value(defaults, key_section, "alpha") == 10
 
 
 def test_resolve_default_value_missing_key() -> None:
     """A key with no default resolves to the _NO_DEFAULT sentinel."""
-    defaults = {"sec": {"alpha": 10}}
-    key_section = {"beta": "sec"}
+    defaults: dict[str, object] = {"sec": {"alpha": 10}}
+    key_section: dict[str, str | None] = {"beta": "sec"}
     assert _resolve_default_value(defaults, key_section, "beta") is _NO_DEFAULT
 
 
 def test_resolve_default_value_section_missing_falls_back_to_top_level() -> None:
     """A key mapped to an absent section falls back to the top level."""
-    defaults = {"beta": 5}
-    key_section = {"beta": "missing_section"}
+    defaults: dict[str, object] = {"beta": 5}
+    key_section: dict[str, str | None] = {"beta": "missing_section"}
     assert _resolve_default_value(defaults, key_section, "beta") == 5
 
 
 def test_key_in_defaults_true() -> None:
     """A key with a defined default reports as present."""
-    defaults = {"sec": {"k": 1}}
-    key_section = {"k": "sec"}
+    defaults: dict[str, object] = {"sec": {"k": 1}}
+    key_section: dict[str, str | None] = {"k": "sec"}
     assert _key_in_defaults(defaults, key_section, "k") is True
 
 
 def test_key_in_defaults_false() -> None:
     """A key with no default reports as absent."""
     defaults: dict[str, object] = {}
-    key_section = {"k": "sec"}
+    key_section: dict[str, str | None] = {"k": "sec"}
     assert _key_in_defaults(defaults, key_section, "k") is False
 
 

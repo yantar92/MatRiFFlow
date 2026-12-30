@@ -30,6 +30,7 @@ from matrifflow.pymatgen.cli.mrf_diff import (
     structure_add_args,
     print_incar_groups,
 )
+from matrifflow.pymatgen.core.structure import MRFStructure
 from matrifflow.pymatgen.io.vasp.inputs import Incar
 
 POSCAR = """Si
@@ -114,16 +115,12 @@ def test_read_structures_force_vasprun_skips(tmp_path: Path) -> None:
 ## _copy_structures_to
 
 
-class _StructureStub:
-    """Minimal structure stand-in carrying a source_dir property."""
-
-    def __init__(self, source_dir: str) -> None:
-        self.properties = {"source_dir": source_dir}
-
-
-def _struct_with_source(source_dir: str) -> _StructureStub:
-    """Build a :class:`_StructureStub` for the given source directory."""
-    return _StructureStub(source_dir)
+def _struct_with_source(source_dir: str) -> MRFStructure:
+    """Build a silicon structure carrying the given source directory."""
+    return MRFStructure(
+        [[5.431, 0, 0], [0, 5.431, 0], [0, 0, 5.431]],
+        ['Si'], [[0, 0, 0]], properties={'source_dir': source_dir},
+    )
 
 
 @pytest.mark.parametrize('absolute', [False, True], ids=['relative', 'absolute'])

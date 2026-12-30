@@ -34,6 +34,7 @@ from matrifflow.pymatgen.cli.mrf_analyze import (
 )
 from matrifflow.pymatgen.core.structure import FRAMEWORK_SYMPREC
 from matrifflow.pymatgen.io.vasp.inputs import Incar
+from matrifflow.pymatgen.io.vasp.vaspdir import MRFVaspDir
 
 
 @pytest.fixture(autouse=True)
@@ -42,32 +43,55 @@ def _redirect_progress() -> None:
     configure_progress_output()
 
 
-class _VaspdirStub:
-    """Minimal MRFVaspDir stand-in for the fields analyze reads.
-
-    Each attribute corresponds to one thing ``_read_field_1`` can touch;
-    anything left absent degrades to ``N/A`` via :func:`read_field`.
-    """
+class _VaspdirStub(MRFVaspDir):
+    """Supply calculation data to the field reader without parsing VASP files."""
 
     def __init__(
             self,
             *,
             path: str = '.',
-            final_energy: float | None = None,
-            final_energy_reliable: float | str | None = None,
+            final_energy: float = float('nan'),
+            final_energy_reliable: float | str = 'unconverged',
             final_structure: Structure | None = None,
             initial_structure: Structure | None = None,
             total_magnetization: float | None = None,
             max_force: float | None = None) -> None:
-        self.path = path
-        self.final_energy = final_energy
-        self.final_energy_reliable = final_energy_reliable
-        self.final_structure = final_structure
-        self.initial_structure = initial_structure
-        self.total_magnetization = total_magnetization
+        """Set the calculation data returned by the field accessors."""
+        super().__init__(path)
+        self._final_energy = final_energy
+        self._final_energy_reliable = final_energy_reliable
+        self._final_structure = final_structure
+        self._initial_structure = initial_structure
+        self._total_magnetization = total_magnetization
         self._max_force = max_force
 
+    @property
+    def final_energy(self) -> float:
+        """Return the raw energy supplied by the test."""
+        return self._final_energy
+
+    @property
+    def final_energy_reliable(self) -> float | str:
+        """Return the supplied energy or its reliability marker."""
+        return self._final_energy_reliable
+
+    @property
+    def final_structure(self) -> Structure | None:
+        """Return the supplied relaxed structure, if any."""
+        return self._final_structure
+
+    @property
+    def initial_structure(self) -> Structure | None:
+        """Return the supplied starting structure, if any."""
+        return self._initial_structure
+
+    @property
+    def total_magnetization(self) -> float | None:
+        """Return the supplied total magnetization, if any."""
+        return self._total_magnetization
+
     def max_force(self, include_constrained: bool = False) -> float | None:
+        """Return the supplied maximum force, if any."""
         return self._max_force
 
 
@@ -115,9 +139,9 @@ def _make_args(
         fields: list[str] | None = None,
         format: _AnalyzeFormat = 'table',
         exclude_fields: list[str] | None = None,
-        nogroup: bool = False) -> SimpleNamespace:
-    """Build an argparse-like namespace for :func:`analyze`."""
-    return SimpleNamespace(
+        nogroup: bool = False) -> argparse.Namespace:
+    """Build command-line arguments for :func:`analyze`."""
+    return argparse.Namespace(
         dir=['.'] if dir is None else dir,
         exclude=exclude,
         fields=fields,
@@ -127,14 +151,17 @@ def _make_args(
     )
 
 
-class _BoomVaspdir:
-    """A vaspdir whose final_energy_reliable property raises *exc*."""
+class _BoomVaspdir(_VaspdirStub):
+    """Raise a supplied exception when the reliability-checked energy is read."""
 
     def __init__(self, exc: Exception) -> None:
+        """Keep the exception to raise on energy access."""
+        super().__init__()
         self._exc = exc
 
     @property
     def final_energy_reliable(self) -> Never:
+        """Simulate a data-access failure."""
         raise self._exc
 
 
@@ -174,9 +201,12 @@ def test_read_field_swallows_data_errors(exc: Exception) -> None:
     assert read_field('energy', _BoomVaspdir(exc)) == 'N/A'
 
 
-def test_read_field_missing_attribute_is_n_a() -> None:
+def test_read_field_missing_attribute_is_n_a(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A vaspdir lacking the field attribute degrades to N/A."""
-    assert read_field('energy', object()) == 'N/A'
+    vaspdir = MRFVaspDir(tmp_path)
+    monkeypatch.delattr(MRFVaspDir, 'final_energy_reliable')
+    assert read_field('energy', vaspdir) == 'N/A'
 
 
 def test_read_field_missing_structure_is_n_a() -> None:

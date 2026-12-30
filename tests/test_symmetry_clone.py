@@ -55,14 +55,17 @@ def interstitial() -> Structure:
 ])
 @pytest.mark.parametrize('sym_operations', [
     [], [object()], [IDENTITY, object()], [object(), IDENTITY], (IDENTITY,), None,
+    'not a structure or op list',
 ])
 def test_constructors_reject_invalid_operations(
-        transformation_cls: Any,
+        transformation_cls: type[SymmetryFillTransformation] | type[SymmetryCloneTransformation],
         sym_operations: Any) -> None:
     """Both constructors reject empty lists and invalid operation types."""
-    kwargs = {'element_list': ['Na']} if transformation_cls is SymmetryFillTransformation else {}
     with pytest.raises(ValueError, match='sym_operations must be'):
-        transformation_cls(sym_operations, **kwargs)
+        if transformation_cls is SymmetryFillTransformation:
+            SymmetryFillTransformation(sym_operations, element_list = ['Na'])
+        else:
+            SymmetryCloneTransformation(sym_operations)
 
 
 # --- SymmetryFillTransformation --------------------------------------------
@@ -78,12 +81,6 @@ def test_fill_constructor_from_op_list() -> None:
     """A list of SymmOp is used as-is."""
     fill = SymmetryFillTransformation([IDENTITY, HALF_X], ["Na"])
     assert fill.sym_operations == [IDENTITY, HALF_X]
-
-
-def test_fill_constructor_rejects_invalid() -> None:
-    """A non-Structure, non-list input raises ValueError."""
-    with pytest.raises(ValueError):
-        SymmetryFillTransformation("not a structure or op list", ["Na"])
 
 
 def test_fill_clones_element_and_sets_symop() -> None:
@@ -157,11 +154,6 @@ def test_apply_operation_keep_lattice_sets_symop() -> None:
 
 
 # --- SymmetryCloneTransformation -------------------------------------------
-
-def test_clone_constructor_rejects_invalid() -> None:
-    with pytest.raises(ValueError):
-        SymmetryCloneTransformation("not a structure or op list")
-
 
 def test_clone_enumerates_distinct_positions(host: Structure, interstitial: Structure) -> None:
     """48 cubic ops map the general-position interstitial to 48 sites."""

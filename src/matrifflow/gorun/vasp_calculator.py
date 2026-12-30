@@ -28,7 +28,7 @@ class MRFASEVasp(Vasp):
 
     def _build_pp_list(
         self,
-        atoms: Atoms,
+        atoms: Atoms | None,
         setups: dict[str, str] | str | None = None,
         special_setups: Sequence[int] = (),
     ) -> list[str]:

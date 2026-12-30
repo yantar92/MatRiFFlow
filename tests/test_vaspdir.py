@@ -32,6 +32,7 @@ from pymatgen.core.lattice import Lattice
 from pymatgen.core.structure import Structure
 from pymatgen.io.vasp.inputs import Poscar
 
+from matrifflow.common import require_type
 from matrifflow.pymatgen.io.vasp.diagnostics import VaspWarning
 from matrifflow.pymatgen.io.vasp.vaspdir import (
     _MISSING,
@@ -391,8 +392,7 @@ def test_lmdb_cache_round_trip(converged_vasp_dir: Path, isolated_lmdb_cache: No
     assert first["INCAR"] is not None
     MRFVaspDir.flush_cache()
 
-    cached = MRFVaspDir._lmdb_get(first._index_key())
-    assert cached is not None
+    cached = require_type(MRFVaspDir._lmdb_get(first._index_key()), dict[str, object])
     assert cached["version"] == MRFVaspDir.CACHE_VERSION
     assert "hash" in cached
 
@@ -1076,8 +1076,7 @@ def test_lmdb_cache_version_mismatch_discarded(
     assert first["INCAR"] is not None
     MRFVaspDir.flush_cache()
 
-    cached = MRFVaspDir._lmdb_get(first._index_key())
-    assert cached is not None
+    cached = require_type(MRFVaspDir._lmdb_get(first._index_key()), dict[str, object])
     cached["version"] = -1
     MRFVaspDir._lmdb_set(first._index_key(), cached)
 

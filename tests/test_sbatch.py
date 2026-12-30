@@ -8,9 +8,9 @@
 
 from __future__ import annotations
 
+import argparse
 import os
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import create_autospec
 
 import pytest
@@ -30,14 +30,14 @@ from matrifflow.gorun.sbatch import (
 
 def _args(
         nodes: int | None=None,
-        time: str | None=None) -> SimpleNamespace:
+        time: str | None=None) -> argparse.Namespace:
     """Build a minimal script-args namespace."""
-    return SimpleNamespace(number_of_nodes = nodes, time_limit = time)
+    return argparse.Namespace(number_of_nodes = nodes, time_limit = time)
 
 
-def _config_args(config_path: str | None = None) -> SimpleNamespace:
+def _config_args(config_path: str | None=None) -> argparse.Namespace:
     """Build a minimal args namespace for config resolution."""
-    return SimpleNamespace(config = config_path)
+    return argparse.Namespace(config = config_path)
 
 
 # --- load_config ------------------------------------------------------------

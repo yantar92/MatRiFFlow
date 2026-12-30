@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import pickle
 import warnings
+from typing import Literal
 
 import pytest
 from pymatgen.util.testing import MatSciTest
@@ -209,7 +210,8 @@ class TestVaspWarnings(MatSciTest):
         assert diagnostics['x'].source == str(source)
 
     @pytest.mark.parametrize('serialization', ['mson', 'pickle'])
-    def test_deserialization_reemits_restored_records(self, serialization: str) -> None:
+    def test_deserialization_reemits_restored_records(
+            self, serialization: Literal['mson', 'pickle']) -> None:
         """Both persistence paths restore full records and notify once per name."""
         diagnostics = VaspWarnings()
         records = [
@@ -222,15 +224,19 @@ class TestVaspWarnings(MatSciTest):
         for record in records:
             diagnostics.add(record, emit=False)
 
-        with warnings.catch_warnings(record=True) as captured:
+        with warnings.catch_warnings(record=True) as encoding_warnings:
             warnings.simplefilter('always')
             payload = diagnostics.as_dict() if serialization == 'mson' \
                 else pickle.dumps(diagnostics)
-        assert not captured
+        assert not encoding_warnings
 
         with pytest.warns(VaspWarning) as captured:
-            restored = VaspWarnings.from_dict(payload) if serialization == 'mson' \
-                else pickle.loads(payload)
+            if serialization == 'mson':
+                assert isinstance(payload, dict)
+                restored = VaspWarnings.from_dict(payload)
+            else:
+                assert isinstance(payload, bytes)
+                restored = pickle.loads(payload)
 
         assert isinstance(restored, VaspWarnings)
         assert list(restored.values()) == records

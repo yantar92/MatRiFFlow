@@ -127,6 +127,7 @@ def test_group_incars_common_incar() -> None:
         Incar({"SYSTEM": "c", "ENCUT": 400, "EDIFF": 1e-5, "ISIF": 3}),
     ]
     common, _ = Incar.group_incars(incars)
+    assert common is not None
     assert dict(common) == {"ENCUT": 400, "EDIFF": 1e-5}
 
 
@@ -150,6 +151,7 @@ def test_group_incars_drops_field_missing_from_later_group() -> None:
     ]
     common, groups = Incar.group_incars(incars)
     assert len(groups) == 2
+    assert common is not None
     # MAGMOM appears only in the first group, so it cannot be common.
     assert "MAGMOM" not in common
     assert dict(common) == {"ENCUT": 400, "ISIF": 2}
