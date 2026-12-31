@@ -49,7 +49,7 @@ def _numpy_checker_lookup(
         origin_type: object,
         args: tuple[Any, ...],
         extras: tuple[Any, ...]) -> TypeCheckerCallable | None:
-    """Select the NumPy dtype checker for arrays and named NDArray aliases."""
+    """Handle ndarray and bare NDArray; Typeguard expands NDArray[T]."""
     if origin_type is np.ndarray or origin_type is NDArray:
         return _check_numpy_array
     return None
@@ -63,8 +63,6 @@ def _check_numpy_array(
     """Check array identity and dtype without scanning or converting elements."""
     if not args:
         scalar_type = Any
-    elif origin_type is NDArray and len(args) == 1:
-        scalar_type = args[0]
     elif len(args) == 2:
         shape, dtype = args
         # NumPy may name the unconstrained shape inside an expanded NDArray.
