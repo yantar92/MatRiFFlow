@@ -98,6 +98,16 @@ def test_require_type_bad_sequences(value: object, expected_type: type[object]) 
         require_type(value, expected_type)
 
 
+def test_require_type_named_array_shape() -> None:
+    """An expanded NDArray with a named shape still enforces its dtype."""
+    type AnyShape = tuple[Any, ...]
+    expected_type = np.ndarray[AnyShape, np.dtype[np.float64]]
+    value = np.array([1.0])
+    assert require_type(value, expected_type) is value
+    with pytest.raises(AssertionError):
+        require_type(np.array([1]), expected_type)
+
+
 @pytest.mark.parametrize('expected_type', [
     np.ndarray[tuple[int], np.dtype[np.float64]],
 ])

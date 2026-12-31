@@ -10,7 +10,7 @@ import logging
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any, TypeVar, cast, get_args, get_origin
+from typing import Any, TypeAliasType, TypeVar, cast, get_args, get_origin
 
 import numpy as np
 from numpy.typing import DTypeLike, NDArray
@@ -65,13 +65,19 @@ def _check_numpy_array(
         scalar_type = Any
     elif origin_type is NDArray and len(args) == 1:
         scalar_type = args[0]
-    elif len(args) == 2 and (args[0] is Any or args[0] == tuple[Any, ...]):
-        dtype_args = get_args(args[1])
-        if get_origin(args[1]) is not np.dtype or len(dtype_args) != 1:
+    elif len(args) == 2:
+        shape, dtype = args
+        # NumPy may name the unconstrained shape inside an expanded NDArray.
+        if isinstance(shape, TypeAliasType):
+            shape = shape.__value__
+        if shape is not Any and shape != tuple[Any, ...]:
+            raise TypeError('Unsupported NumPy shape annotation; use Any or tuple[Any, ...]')
+        dtype_args = get_args(dtype)
+        if get_origin(dtype) is not np.dtype or len(dtype_args) != 1:
             raise TypeError('Unsupported NumPy dtype annotation')
         scalar_type = dtype_args[0]
     else:
-        raise TypeError('Unsupported NumPy shape annotation; use Any or tuple[Any, ...]')
+        raise TypeError('Expected NumPy shape and dtype annotations')
 
     if not isinstance(value, np.ndarray):
         raise TypeCheckError('is not a NumPy array')
